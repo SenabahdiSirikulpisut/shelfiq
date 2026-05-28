@@ -1,0 +1,3850 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ShelfIQ</title>
+<style>
+:root {
+  --bg:#f9fafb; --white:#fff; --border:#e5e7eb; --text:#111827;
+  --sub:#6b7280; --faint:#9ca3af;
+  --blue:#2563eb; --blue-lt:#eff6ff; --blue-bd:#bfdbfe;
+  --purple:#7c3aed; --purple-lt:#f5f3ff; --purple-bd:#ddd6fe;
+  --green:#15803d; --red:#b91c1c; --amber:#b45309;
+  --tb:44px; --lp:288px; --rp:264px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  font-size:12px;background:var(--bg);color:var(--text);}
+
+/* GitHub sync */
+.gh-section{margin-bottom:16px;}
+.gh-section h4{font-size:10px;font-weight:700;color:var(--faint);text-transform:uppercase;
+  letter-spacing:.5px;margin-bottom:8px;}
+.gh-field{margin-bottom:10px;}
+.gh-field label{font-size:11px;color:var(--sub);display:block;margin-bottom:3px;}
+.gh-field input{width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:4px;
+  font-size:11px;box-sizing:border-box;font-family:monospace;}
+.gh-field input:focus{outline:none;border-color:var(--blue);}
+.gh-row{display:flex;gap:8px;margin-bottom:8px;}
+.gh-btn{flex:1;padding:7px 10px;font-size:11px;font-weight:600;border-radius:4px;
+  cursor:pointer;border:1px solid var(--border);background:var(--w);color:var(--sub);text-align:center;}
+.gh-btn.primary{background:var(--blue);color:#fff;border-color:var(--blue);}
+.gh-btn.green{background:#16a34a;color:#fff;border-color:#16a34a;}
+.gh-btn.red{background:#dc2626;color:#fff;border-color:#dc2626;}
+.gh-btn:disabled{opacity:.4;cursor:not-allowed;}
+.gh-status-ok{color:#16a34a;font-size:11px;font-weight:600;}
+.gh-status-err{color:#dc2626;font-size:11px;}
+.period-list{max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;}
+.period-row{display:flex;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border);
+  font-size:11px;gap:8px;}
+.period-row:last-child{border-bottom:none;}
+.period-row-lbl{flex:1;font-weight:600;}
+.period-row-date{color:var(--faint);font-size:10px;}
+/* loading bar */
+#loadBar{position:fixed;top:0;left:0;right:0;height:3px;background:transparent;z-index:9999;pointer-events:none;}
+#loadBar .lb-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--blue),#60a5fa);
+  transition:width .25s ease,opacity .3s ease;border-radius:0 2px 2px 0;}
+#loadBar.active .lb-fill{opacity:1;}
+#loadBar:not(.active) .lb-fill{opacity:0;}
+/* error banner */
+#errBanner{display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+  background:#1e1b4b;color:#fff;font-size:11px;padding:10px 18px;border-radius:6px;
+  box-shadow:0 4px 12px rgba(0,0,0,.3);z-index:9999;display:flex;align-items:center;gap:10px;}
+#errBanner button{padding:3px 10px;font-size:10px;border:1px solid rgba(255,255,255,.3);
+  border-radius:3px;background:transparent;color:#fff;cursor:pointer;}
+/* Time Series */
+.ts-stab{flex:1;padding:8px 12px;font-size:11px;font-weight:500;border:none;
+  background:none;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent;}
+.ts-stab.on{color:var(--blue);border-bottom-color:var(--blue);}
+.period-pill{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;
+  border:2px solid var(--border);background:var(--w);color:var(--sub);cursor:pointer;
+  transition:.15s;user-select:none;}
+.period-pill.sel-a{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;}
+.period-pill.sel-b{background:#dcfce7;color:#166534;border-color:#86efac;}
+.ts-legend{display:flex;gap:12px;align-items:center;font-size:10px;color:var(--sub);margin-left:auto;}
+.ts-leg-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:3px;}
+/* Macro trend map cell colours handled inline */
+.ts-shelf-pair{display:flex;gap:8px;flex-shrink:0;width:920px;}
+.ts-period-col{flex:1;min-width:0;border:1px solid var(--border);border-radius:6px;
+  background:#fff;display:flex;flex-direction:column;overflow:hidden;}
+.ts-period-hd{padding:6px 12px;font-size:11px;font-weight:700;border-bottom:1px solid var(--border);}
+.ts-period-hd.pa{background:#dbeafe;color:#1d4ed8;}
+.ts-period-hd.pb{background:#dcfce7;color:#166534;}
+.ts-period-body{padding:8px;overflow-x:auto;}
+.ts-cmp-wrap{display:flex;gap:10px;padding:14px;overflow-x:auto;align-items:flex-start;}
+.ts-cmp-wrap::-webkit-scrollbar{height:7px;}
+.ts-cmp-wrap::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:4px;}
+.ts-delta-row{display:flex;gap:16px;padding:6px 12px;border-top:1px solid var(--border);
+  background:#f9fafb;font-size:11px;align-items:center;}
+/* toolbar */
+.tb{height:var(--tb);border-bottom:1px solid var(--border);background:var(--white);
+  display:flex;align-items:center;gap:10px;padding:0 16px;
+  position:fixed;top:0;left:0;right:0;z-index:100;}
+.logo{font-size:13px;font-weight:700;letter-spacing:-.4px;}
+.logo b{color:var(--blue);}
+.sep{width:1px;height:16px;background:var(--border);}
+.store-nm{font-size:11px;color:var(--sub);max-width:200px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:6px;}
+.seg{display:flex;border:1px solid var(--border);border-radius:3px;overflow:hidden;}
+.seg button{padding:3px 11px;font-size:11px;font-weight:500;border:none;
+  background:none;color:var(--sub);cursor:pointer;}
+.seg button.on{background:var(--blue);color:#fff;}
+.tbtn{padding:3px 11px;font-size:11px;border:1px solid var(--border);border-radius:3px;
+  background:#fff;color:var(--sub);cursor:pointer;white-space:nowrap;}
+.tbtn:hover{color:var(--text);}
+.tbtn.on{background:var(--purple-lt);border-color:var(--purple-bd);color:var(--purple);font-weight:500;}
+.upload-lbl{padding:3px 11px;font-size:11px;border-radius:3px;background:var(--blue);
+  color:#fff;cursor:pointer;white-space:nowrap;}
+
+/* layout */
+.layout{display:flex;position:fixed;top:var(--tb);bottom:0;left:0;right:0;}
+
+/* left panel */
+.lp{width:var(--lp);min-width:var(--lp);border-right:1px solid var(--border);
+  background:var(--white);display:flex;flex-direction:column;overflow:hidden;}
+.lp-head{padding:9px 12px 7px;font-size:10px;font-weight:600;color:var(--faint);
+  letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid var(--border);}
+.lp-scroll{flex:1;overflow-y:auto;padding:10px;user-select:none;}
+.lp-scroll::-webkit-scrollbar{width:6px;}
+.lp-scroll::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px;}
+
+/* STORE GRID */
+.map-row{display:flex;gap:1px;margin-bottom:1px;}
+.mc{width:22px;height:16px;display:flex;align-items:center;justify-content:center;
+  font-size:8px;font-weight:600;letter-spacing:-.2px;user-select:none;}
+.mc.blank{background:transparent;}
+.mc.dead{background:var(--bg);color:var(--faint);border:1px solid var(--border);}
+.mc.live{background:#fff;color:var(--sub);border:1px solid var(--border);cursor:pointer;}
+.mc.live:hover{background:var(--blue-lt);color:var(--blue);border-color:var(--blue-bd);}
+.mc.act{background:var(--blue);color:#fff;border:1px solid var(--blue);}
+.mc.cmp{background:var(--purple);color:#fff;border:1px solid var(--purple);}
+.sec-row{font-size:9px;font-weight:600;color:var(--faint);letter-spacing:.4px;
+  text-transform:uppercase;padding:6px 0 2px;}
+
+/* center */
+.cp{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.cp-head{padding:10px 16px 8px;border-bottom:1px solid var(--border);background:#fff;
+  display:flex;align-items:flex-start;gap:10px;flex-shrink:0;}
+.cp-title{font-size:13px;font-weight:700;}
+.cp-sub{font-size:10px;color:var(--sub);margin-top:1px;}
+.cp-acts{margin-left:auto;display:flex;gap:6px;align-items:center;}
+.iBtn{padding:3px 10px;font-size:11px;border:1px solid var(--border);border-radius:3px;
+  background:#fff;color:var(--sub);cursor:pointer;}
+.iBtn:hover{color:var(--text);}
+.iBtn.on{background:var(--blue-lt);border-color:var(--blue-bd);color:var(--blue);}
+.cp-body{flex:1;overflow:auto;padding:14px 16px;}
+.cp-body::-webkit-scrollbar{width:7px;height:7px;}
+.cp-body::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:4px;}
+.cp-foot{border-top:1px solid var(--border);padding:8px 16px;display:flex;
+  gap:22px;background:#fff;flex-shrink:0;}
+.fs{display:flex;flex-direction:column;}
+.fs-l{font-size:9px;color:var(--faint);text-transform:uppercase;letter-spacing:.4px;}
+.fs-v{font-size:13px;font-weight:700;}
+
+/* slot grid */
+.hdr-row{display:flex;gap:3px;margin-bottom:3px;}
+.hdr-corner{width:28px;}
+.hdr-cell{width:64px;text-align:center;font-size:9px;color:var(--faint);font-weight:500;}
+.s-row{display:flex;gap:3px;margin-bottom:3px;align-items:center;}
+.s-rl{width:28px;font-size:9px;color:var(--faint);font-weight:500;text-align:center;}
+.sl{width:64px;height:50px;border:1px solid var(--border);background:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;position:relative;transition:border-color .1s;}
+.sl:hover{border-color:var(--blue);}
+.sl.empty{background:var(--bg);border-color:transparent;cursor:default;}
+.sl.empty:hover{border-color:transparent;}
+.sl.pick{border:2px solid var(--blue);}
+.sl.cA{border:2px solid var(--green);}
+.sl.cB{border:2px solid var(--red);}
+.sl.cC{border:2px solid var(--amber);}
+.sv{font-size:13px;font-weight:700;color:var(--text);}
+.sp{font-size:8px;color:var(--sub);max-width:58px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;margin-top:2px;}
+.sf{position:absolute;top:2px;right:3px;font-size:7px;color:var(--faint);}
+.sd{position:absolute;top:3px;left:3px;width:4px;height:4px;
+  background:var(--amber);border-radius:50%;}
+
+/* compare table */
+.ct{width:100%;border-collapse:collapse;}
+.ct th{padding:6px 10px;font-size:10px;font-weight:600;color:var(--faint);
+  text-align:left;border-bottom:2px solid var(--border);text-transform:uppercase;
+  letter-spacing:.4px;white-space:nowrap;}
+.ct td{padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;}
+.ct tr.avg td{font-weight:700;background:var(--blue-lt);color:var(--blue);}
+.ct tr:hover:not(.avg){background:var(--bg);}
+.ct td.hi{font-weight:700;}
+.rm{background:none;border:none;color:var(--faint);cursor:pointer;
+  font-size:13px;padding:0 4px;line-height:1;}
+.rm:hover{color:var(--red);}
+.cmp-hint{font-size:11px;color:var(--sub);margin-bottom:12px;}
+
+/* right panel */
+.rp{width:0;overflow:hidden;background:#fff;border-left:1px solid var(--border);
+  display:flex;flex-direction:column;transition:width .18s;flex-shrink:0;}
+.rp.open{width:var(--rp);}
+.rp-h{padding:10px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.rp-h span{font-size:12px;font-weight:600;}
+.rp-h button{background:none;border:none;font-size:16px;color:var(--faint);cursor:pointer;}
+.rp-body{flex:1;overflow-y:auto;padding:12px;}
+.rp-body::-webkit-scrollbar{width:6px;}
+.rp-body::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px;}
+.rp-sec{margin-bottom:14px;}
+.rp-sec h4{font-size:10px;font-weight:600;color:var(--faint);text-transform:uppercase;
+  letter-spacing:.5px;margin-bottom:8px;}
+.rp-r{display:flex;justify-content:space-between;margin-bottom:5px;font-size:11px;}
+.rp-l{color:var(--sub);}
+.rp-v{font-weight:600;}
+.fld{margin-bottom:8px;}
+.fld label{display:block;font-size:10px;font-weight:500;color:var(--sub);margin-bottom:3px;}
+.fld input{width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:3px;
+  font-size:12px;background:#fff;}
+.fld input:focus{outline:none;border-color:var(--blue);}
+.btn-row{display:flex;gap:6px;margin-top:6px;}
+.b-save{flex:1;padding:6px;background:var(--blue);color:#fff;border:none;
+  border-radius:3px;font-size:11px;font-weight:600;cursor:pointer;}
+.b-rst{padding:6px 10px;background:#fff;border:1px solid var(--border);
+  border-radius:3px;font-size:11px;cursor:pointer;color:var(--sub);}
+.coh-row{display:flex;align-items:center;gap:8px;padding:7px 10px;
+  border-radius:3px;margin-bottom:5px;border:1px solid var(--border);}
+.coh-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.coh-nm{font-size:11px;font-weight:600;flex:1;}
+.coh-ct{font-size:10px;color:var(--sub);}
+.coh-mv{font-size:12px;font-weight:700;margin-left:auto;}
+.coh-list{padding:2px 10px 5px;font-size:10px;color:var(--sub);line-height:1.7;}
+.ca{display:flex;gap:4px;margin-top:6px;}
+.ca button{flex:1;padding:5px;border:1px solid var(--border);border-radius:3px;
+  font-size:10px;font-weight:600;cursor:pointer;background:#fff;color:var(--sub);}
+.ca .A{border-color:#bbf7d0;background:#f0fdf4;color:var(--green);}
+.ca .B{border-color:#fecaca;background:#fff1f2;color:var(--red);}
+.ca .C{border-color:#fde68a;background:#fffbeb;color:var(--amber);}
+.empty-st{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;height:55%;gap:8px;}
+.empty-st p{font-size:11px;color:var(--faint);text-align:center;line-height:1.6;}
+
+/* fullscreen map overlay */
+.mo-tb .logo{font-size:13px;font-weight:700;letter-spacing:-.4px;}
+.mo-tb .logo b{color:var(--blue);}
+.mo-title{font-size:12px;font-weight:600;color:var(--sub);}
+
+/* big map cells */
+.mc-big{width:52px !important;height:36px !important;flex-direction:column !important;
+  gap:1px;font-size:9px !important;}
+.mc-big .mc-val{font-size:7px;opacity:.8;font-weight:500;}
+.mc-val{font-size:6px;opacity:.8;margin-top:1px;}
+.map-row-big{gap:3px !important;margin-bottom:3px !important;}
+
+/* map heatmap legend */
+.hm-legend{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--sub);}
+.hm-legend-item{display:flex;align-items:center;gap:3px;}
+.hm-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+/* PMA sidebar */
+.pma-group-hd{font-size:9px;font-weight:600;color:var(--faint);text-transform:uppercase;
+  letter-spacing:.5px;padding:8px 0 4px;border-bottom:1px solid var(--border);margin-bottom:4px;}
+.pma-group-hd:not(:first-child){margin-top:10px;}
+.pma-row{padding:5px 0;border-bottom:1px solid var(--border);}
+.pma-row:last-child{border-bottom:none;}
+.pma-name{font-size:11px;font-weight:600;color:var(--text);margin-bottom:3px;
+  line-height:1.3;word-break:break-word;}
+.pma-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.pma-badge{display:inline-block;padding:1px 5px;background:var(--blue-lt);
+  border:1px solid var(--blue-bd);border-radius:2px;font-size:9px;font-weight:700;
+  color:var(--blue);cursor:pointer;line-height:1.6;}
+.pma-badge:hover{background:var(--blue);color:#fff;}
+.pma-slots{font-size:9px;color:var(--faint);}
+.pma-val{margin-left:auto;font-size:12px;font-weight:700;flex-shrink:0;}
+
+/* shelf summary cards in sidebar */
+.sh-card{padding:7px 10px;border:1px solid var(--border);border-radius:4px;
+  margin-bottom:6px;cursor:pointer;background:#fff;}
+.sh-card:hover{border-color:var(--blue-bd);background:var(--blue-lt);}
+.sh-card.on{border-color:var(--blue);background:var(--blue-lt);}
+.sh-card-no{font-size:12px;font-weight:700;color:var(--blue);}
+.sh-card-sub{font-size:9px;color:var(--sub);margin-top:1px;}
+.sh-card-stats{display:flex;gap:12px;margin-top:5px;}
+.sh-stat{display:flex;flex-direction:column;}
+.sh-stat-l{font-size:8px;color:var(--faint);text-transform:uppercase;letter-spacing:.3px;}
+.sh-stat-v{font-size:12px;font-weight:700;}
+
+/* side-by-side grid compare */
+.cmp-grid-wrap{display:flex;gap:14px;overflow-x:auto;align-items:flex-start;
+  padding-bottom:12px;}
+.cmp-grid-wrap::-webkit-scrollbar{height:8px;}
+.cmp-grid-wrap::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:4px;}
+.cmp-shelf-col{flex-shrink:0;width:460px;border:1px solid var(--border);border-radius:6px;
+  background:#fff;overflow:hidden;display:flex;flex-direction:column;}
+.cmp-shelf-hd{padding:8px 12px;border-bottom:1px solid var(--border);background:var(--blue-lt);}
+.cmp-shelf-hd-no{font-size:14px;font-weight:700;color:var(--blue);}
+.cmp-shelf-hd-sub{font-size:9px;color:var(--sub);margin-top:2px;line-height:1.5;}
+.cmp-shelf-body{padding:10px 10px 6px;overflow-x:auto;}
+.cmp-shelf-body::-webkit-scrollbar{height:7px;}
+.cmp-shelf-body::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:4px;}
+/* floor avg + hide */
+.fl-avg-cell{width:44px;min-width:44px;height:50px;border:1px solid var(--blue-bd);
+  background:var(--blue-lt);display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:var(--blue);flex-shrink:0;border-radius:3px;}
+.fl-avg-cell-sm{width:36px;min-width:36px;}
+.fl-avg-hdr{width:44px;min-width:44px;text-align:center;font-size:9px;
+  color:var(--blue);font-weight:600;}
+.fl-avg-hdr-sm{width:36px;min-width:36px;}
+.s-rl{width:28px;min-width:28px;font-size:9px;color:var(--faint);font-weight:500;
+  text-align:center;cursor:pointer;user-select:none;border-radius:3px;transition:.1s;}
+.s-rl:hover{background:var(--blue-lt);color:var(--blue);}
+.s-row-hidden .fl-summary{display:flex;align-items:center;gap:10px;padding:3px 8px;
+  background:var(--bg);border:1px solid var(--border);border-radius:3px;
+  cursor:pointer;flex:1;margin:2px 0;}
+.fl-sum-avg{font-size:12px;font-weight:700;color:var(--blue);}
+.fl-sum-ct{font-size:10px;color:var(--faint);}
+.mc.alert-flag{box-shadow:inset 0 0 0 2px #ef4444;}
+.cmp-shelf-ft{padding:7px 12px;border-top:1px solid var(--border);display:flex;
+  gap:16px;background:var(--bg);margin-top:auto;}
+.cmp-view-seg{display:flex;border:1px solid var(--border);border-radius:3px;overflow:hidden;}
+.cmp-view-seg button{padding:3px 11px;font-size:11px;font-weight:500;border:none;
+  background:none;color:var(--sub);cursor:pointer;}
+.cmp-view-seg button.on{background:var(--blue);color:#fff;}
+
+
+.hm-legend{display:flex;align-items:center;gap:8px;}
+.hm-legend-label{font-size:10px;color:var(--sub);}
+.hm-swatch{display:flex;align-items:center;gap:3px;font-size:9px;color:var(--sub);}
+.hm-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+/* ── PMA SIDEBAR ────────────────────────────────────────────────── */
+.grp-row{padding:7px 8px;border-bottom:1px solid var(--border);cursor:pointer;
+  border-radius:4px;margin-bottom:2px;border:1px solid transparent;
+  transition:background .1s;}
+.grp-row:hover{background:var(--blue-lt);border-color:var(--blue-bd);}
+.grp-row.sel{background:var(--blue-lt);border-color:var(--blue);} 
+.grp-row.part{background:#f5f3ff;border-color:var(--purple-bd);}
+.grp-row-top{display:flex;align-items:baseline;gap:6px;margin-bottom:4px;}
+.grp-name{font-size:11px;font-weight:600;color:var(--text);flex:1;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.grp-check{font-size:10px;color:var(--blue);font-weight:700;flex-shrink:0;}
+.grp-val{font-size:12px;font-weight:700;flex-shrink:0;}
+.grp-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.pma-badge{display:inline-block;padding:1px 5px;background:var(--blue-lt);
+  border:1px solid var(--blue-bd);border-radius:2px;font-size:9px;font-weight:700;
+  color:var(--blue);cursor:pointer;line-height:1.6;}
+.pma-badge:hover{background:var(--blue);color:#fff;}
+.grp-sub{font-size:9px;color:var(--faint);}
+
+/* ── MODE TABS ─────────────────────────────────────────────────────── */
+.mode-tabs{display:flex;border-bottom:2px solid var(--border);background:#fff;
+  padding:0 16px;position:fixed;top:var(--tb);left:0;right:0;z-index:99;height:36px;}
+.mode-tab{padding:0 18px;font-size:12px;font-weight:600;color:var(--sub);
+  border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;
+  margin-bottom:-2px;transition:color .1s;}
+.mode-tab.on{color:var(--blue);border-bottom-color:var(--blue);}
+.mode-tab:hover:not(.on){color:var(--text);}
+.layout{top:calc(var(--tb) + 36px) !important;}
+
+/* ── SLOT STATES ────────────────────────────────────────────────────── */
+.sl.sl-removed{background:#fff1f2 !important;border:2px dashed #fca5a5 !important;}
+.sl.sl-removed .sv{color:var(--red);opacity:.45;text-decoration:line-through;}
+.sl.sl-removed .sp,.sl.sl-removed .sg{opacity:.35;}
+.sl.sl-assigned{border:2px solid #16a34a !important;background:#f0fdf4 !important;}
+.sl.sl-assigned .sv{color:#16a34a;}
+.sl.sl-moved{border:2px solid var(--blue) !important;background:var(--blue-lt) !important;}
+.sl.sl-moved .sv{color:var(--blue);}
+.sl.swap-src{border:2px solid var(--blue)!important;background:var(--blue-lt)!important;cursor:crosshair!important;}
+.sl.swap-src .sv{color:var(--blue);}
+.swap-bar{background:var(--blue-lt);border-top:1px solid var(--blue-bd);padding:7px 14px;
+  font-size:11px;color:var(--blue);display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.swap-bar button{padding:2px 8px;font-size:10px;border:1px solid var(--blue-bd);
+  border-radius:3px;background:var(--w);color:var(--sub);cursor:pointer;}
+.sl.sl-drop-target{border:2px dashed var(--blue) !important;background:#dbeafe !important;opacity:.7;}
+.sl-warn::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:#ef4444;border-radius:0 0 2px 2px;}
+.sl-dragging{opacity:.35;}
+
+/* ── COMPACT SLOTS (compare) ─────────────────────────────────────── */
+.sl-sm{width:44px !important;height:34px !important;}
+.sl-sm .sv{font-size:11px !important;}
+.sl-sm .sp,.sl-sm .sg{font-size:6px !important;max-width:38px !important;}
+.hdr-cell-sm{width:44px;}
+
+/* ── PRODUCT GROUP LABEL IN SLOT ────────────────────────────────── */
+.sg{font-size:7px;color:var(--faint);max-width:58px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;line-height:1.2;}
+
+/* ── COHORT PAINT BAR ───────────────────────────────────────────── */
+.coh-paint-bar{display:flex;align-items:center;gap:6px;padding:6px 0 8px;flex-shrink:0;}
+.coh-paint-bar span{font-size:10px;color:var(--sub);}
+.cpb{padding:3px 10px;font-size:11px;font-weight:600;border-radius:3px;
+  border:1px solid var(--border);cursor:pointer;background:#fff;color:var(--sub);}
+.cpb.on.A{border-color:#bbf7d0;background:#f0fdf4;color:var(--green);}
+.cpb.on.B{border-color:#fecaca;background:#fff1f2;color:var(--red);}
+.cpb.on.C{border-color:#fde68a;background:#fffbeb;color:var(--amber);}
+.cpb.on.clr{border-color:var(--border);background:#f3f4f6;color:var(--text);}
+
+/* ── STORE MAP GROUP LEGEND ─────────────────────────────────────── */
+.map-legend{padding:8px 10px;border-top:1px solid var(--border);flex-shrink:0;
+  display:flex;flex-direction:column;gap:3px;background:#fff;}
+.legend-item{display:flex;align-items:center;gap:5px;}
+.legend-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+.legend-lbl{font-size:9px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* ── ASSORT TAB LAYOUT ──────────────────────────────────────────── */
+.assort-layout{display:flex;height:100%;overflow:hidden;}
+.assort-center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+.assort-toolbar{padding:8px 14px;border-bottom:1px solid var(--border);background:#fff;
+  display:flex;align-items:center;gap:8px;flex-shrink:0;}
+.assort-multi-wrap{flex:1;display:flex;gap:10px;overflow-x:auto;overflow-y:auto;
+  padding:14px;align-items:flex-start;}
+.assort-multi-wrap::-webkit-scrollbar{width:7px;height:8px;}
+.assort-multi-wrap::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:4px;}
+.assort-col{flex-shrink:0;width:460px;min-width:360px;border:1px solid var(--border);border-radius:6px;
+  background:#fff;display:flex;flex-direction:column;overflow:hidden;}
+.assort-col.wide{width:960px;}
+/* single shelf: stretch to fill all available width */
+.assort-multi-wrap.single-shelf .assort-col{width:100%;flex-shrink:1;}
+.assort-col-hd{padding:8px 12px;border-bottom:1px solid var(--border);background:var(--blue-lt);
+  display:flex;align-items:flex-start;justify-content:space-between;}
+.assort-col-hd-no{font-size:14px;font-weight:700;color:var(--blue);}
+.assort-col-hd-sub{font-size:9px;color:var(--sub);margin-top:2px;}
+.assort-col-body{padding:10px;overflow-x:auto;}
+.assort-col-body::-webkit-scrollbar{height:7px;}
+.assort-col-body::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:4px;}
+.assort-col-ft{padding:7px 12px;border-top:1px solid var(--border);
+  display:flex;gap:14px;background:var(--bg);flex-shrink:0;}
+.assort-empty-state{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;flex:1;color:var(--faint);font-size:12px;text-align:center;gap:6px;}
+.assort-rp{width:300px;flex-shrink:0;border-left:1px solid var(--border);
+  background:#fff;display:flex;flex-direction:column;overflow:hidden;transition:width .2s;}
+.assort-rp.collapsed{width:36px;min-width:36px;}
+.assort-rp.collapsed .bin-zone,.assort-rp.collapsed .assort-rp-body,
+.assort-rp.collapsed .assort-rp-tabs{display:none;}
+.assort-rp-icons{display:none;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;}
+.assort-rp.collapsed .assort-rp-icons{display:flex;}
+.rp-icon-btn{width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;border:1px solid var(--border);border-radius:4px;cursor:pointer;
+  background:var(--w);color:var(--sub);user-select:none;}
+.rp-icon-btn:hover{background:var(--blue-lt);color:var(--blue);border-color:var(--blue-bd);}
+.rp-icon-btn.active{background:var(--blue-lt);color:var(--blue);border-color:var(--blue-bd);}
+.assort-rp-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
+.art{flex:1;padding:7px;font-size:11px;font-weight:500;text-align:center;
+  color:var(--sub);cursor:pointer;border:none;background:none;
+  border-bottom:2px solid transparent;}
+.art.on{color:var(--blue);border-bottom-color:var(--blue);}
+.assort-rp-body{flex:1;overflow-y:auto;padding:12px;}
+.assort-rp-body::-webkit-scrollbar{width:6px;}
+.assort-rp-body::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px;}
+
+/* ── LIBRARY ────────────────────────────────────────────────────── */
+.lib-bar{display:flex;gap:4px;margin-bottom:6px;}
+.lib-bar input{flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:3px;
+  font-size:11px;}
+.lib-bar input:focus{outline:none;border-color:var(--blue);}
+.lib-bar select{padding:4px 6px;border:1px solid var(--border);border-radius:3px;
+  font-size:10px;color:var(--sub);max-width:110px;}
+.lib-item{padding:6px 8px;border:1px solid var(--border);border-radius:3px;
+  margin-bottom:4px;cursor:grab;background:#fff;transition:border-color .1s;}
+.lib-item:hover{border-color:var(--blue);background:var(--blue-lt);}
+.lib-item:active{cursor:grabbing;opacity:.7;}
+.lib-item-name{font-size:11px;font-weight:600;color:var(--text);line-height:1.3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lib-item-sub{font-size:9px;color:var(--sub);margin-top:2px;}
+.lib-item-vals{display:flex;gap:10px;margin-top:3px;}
+.lib-val{font-size:10px;font-weight:700;}
+.lib-empty{font-size:11px;color:var(--faint);text-align:center;padding:20px 0;}
+
+/* ── ACTION PLAN ────────────────────────────────────────────────── */
+.ap-stats{display:flex;border:1px solid var(--border);border-radius:4px;
+  overflow:hidden;margin-bottom:12px;}
+.ap-stat{flex:1;padding:8px 6px;text-align:center;border-right:1px solid var(--border);}
+.ap-stat:last-child{border-right:none;}
+.ap-stat-l{font-size:8px;color:var(--faint);text-transform:uppercase;letter-spacing:.3px;}
+.ap-stat-v{font-size:15px;font-weight:700;margin-top:2px;}
+.ap-row{padding:7px 0;border-bottom:1px solid var(--border);}
+.ap-row:last-child{border-bottom:none;}
+.ap-type{display:inline-block;padding:1px 7px;border-radius:2px;font-size:9px;
+  font-weight:700;margin-bottom:4px;}
+.ap-type.removed{background:#fff1f2;color:var(--red);border:1px solid #fecaca;}
+.ap-type.assigned{background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;}
+.ap-type.moved{background:var(--blue-lt);color:var(--blue);border:1px solid var(--blue-bd);}
+.ap-prod{font-size:11px;font-weight:600;}
+.ap-sub{font-size:9px;color:var(--sub);margin-top:2px;}
+.ap-delta{font-size:11px;font-weight:700;}
+.ap-delta.pos{color:#16a34a;}
+.ap-delta.neg{color:var(--red);}
+.b-export{width:100%;padding:8px;background:#16a34a;color:#fff;border:none;
+  border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;margin-top:12px;}
+.b-export:hover{background:#15803d;}
+.upload-lbl-2{padding:3px 11px;font-size:11px;border-radius:3px;background:#fff;
+  color:var(--sub);cursor:pointer;white-space:nowrap;border:1px solid var(--border);}
+.upload-lbl-2:hover{color:var(--text);}
+
+/* ── ASSORT BIN ZONE ────────────────────────────────────────────── */
+.bin-zone{margin:12px 0 0;padding:14px;border:2px dashed #fca5a5;border-radius:6px;
+  background:#fff1f2;text-align:center;color:#b91c1c;font-size:11px;font-weight:500;
+  transition:background .15s,border-color .15s;flex-shrink:0;}
+.bin-zone.drag-over{background:#fecaca;border-color:#ef4444;border-style:solid;}
+.bin-zone-icon{font-size:22px;margin-bottom:4px;}
+
+/* ── SLOT SELECTED STATE (assort) ───────────────────────────────── */
+.sl.sl-sel{outline:3px solid var(--blue);outline-offset:1px;z-index:1;}
+
+/* ── REMOVED PRODUCTS TAB ───────────────────────────────────────── */
+.removed-card{padding:7px 9px;border:1px solid #fecaca;border-radius:4px;
+  background:#fff1f2;margin-bottom:5px;cursor:grab;position:relative;}
+.removed-card:active{cursor:grabbing;opacity:.7;}
+.removed-card-name{font-size:11px;font-weight:600;color:var(--red);line-height:1.3;
+  padding-right:20px;word-break:break-word;}
+.removed-card-meta{font-size:9px;color:var(--sub);margin-top:2px;}
+.removed-card-pos{font-size:9px;color:var(--faint);margin-top:1px;}
+.removed-card-undo{position:absolute;top:6px;right:6px;background:none;border:none;
+  font-size:11px;color:var(--faint);cursor:pointer;line-height:1;}
+.removed-card-undo:hover{color:var(--blue);}
+
+/* ── SELECTED SLOT HEADER IN ASSORT ────────────────────────────── */
+.sel-slot-banner{padding:7px 10px;background:var(--blue-lt);border:1px solid var(--blue-bd);
+  border-radius:4px;margin-bottom:8px;font-size:11px;color:var(--blue);font-weight:500;}
+
+/* ── ALERT RULES PANEL ──────────────────────────────────────────── */
+.rule-card{padding:8px 10px;border:1px solid var(--border);border-radius:4px;
+  margin-bottom:6px;background:#fff;position:relative;}
+.rule-card-top{display:flex;align-items:flex-start;gap:6px;}
+.rule-card-body{font-size:11px;font-weight:600;color:var(--text);flex:1;line-height:1.4;}
+.rule-card-dim{font-size:9px;color:var(--sub);margin-top:1px;}
+.rule-del{background:none;border:none;color:var(--faint);cursor:pointer;
+  font-size:14px;padding:0 2px;line-height:1;flex-shrink:0;}
+.rule-del:hover{color:var(--red);}
+.rule-add-form{border:1px solid var(--blue-bd);border-radius:4px;padding:10px;
+  background:var(--blue-lt);margin-bottom:10px;}
+.rule-add-form select,.rule-add-form input{width:100%;padding:5px 8px;
+  border:1px solid var(--border);border-radius:3px;font-size:11px;
+  background:#fff;margin-bottom:6px;box-sizing:border-box;}
+.rule-add-form select:focus,.rule-add-form input:focus{outline:none;border-color:var(--blue);}
+.rule-row{display:flex;gap:5px;margin-bottom:6px;}
+.rule-row select,.rule-row input{flex:1;padding:5px 6px;border:1px solid var(--border);
+  border-radius:3px;font-size:11px;background:#fff;min-width:0;}
+.b-add-rule{width:100%;padding:6px;background:var(--blue);color:#fff;border:none;
+  border-radius:3px;font-size:11px;font-weight:600;cursor:pointer;}
+.b-add-rule:hover{opacity:.9;}
+.rule-preview{font-size:10px;color:var(--sub);margin-top:4px;font-style:italic;}
+.rule-count{display:inline-block;background:var(--red);color:#fff;border-radius:10px;
+  font-size:9px;font-weight:700;padding:1px 5px;margin-left:4px;vertical-align:middle;}
+
+/* ── SUGGESTION SYSTEM ──────────────────────────────────────────── */
+.sugg-wrap{margin-bottom:8px;}
+.sugg-hd{padding:5px 9px;background:#dcfce7;border:1px solid #bbf7d0;
+  border-radius:3px;font-size:10px;font-weight:600;color:#15803d;
+  display:flex;align-items:center;justify-content:space-between;
+  cursor:pointer;user-select:none;transition:background .1s;}
+.sugg-hd:hover{background:#bbf7d0;}
+.sugg-hd.empty{background:#f9fafb;border-color:var(--border);color:var(--faint);cursor:default;}
+.sugg-body{border:1px solid #bbf7d0;border-top:none;border-radius:0 0 3px 3px;background:#fff;}
+.sugg-item{display:flex;align-items:center;gap:5px;padding:5px 8px;
+  border-bottom:1px solid #f0fdf4;}
+.sugg-item:last-child{border-bottom:none;}
+.sugg-info{flex:1;min-width:0;}
+.sugg-name{font-size:10px;font-weight:600;color:var(--text);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;}
+.sugg-meta{font-size:9px;color:var(--sub);margin-top:1px;}
+.sugg-bpsd{font-size:10px;font-weight:700;color:var(--blue);flex-shrink:0;}
+.sugg-tag{font-size:8px;font-weight:700;padding:1px 5px;border-radius:2px;
+  white-space:nowrap;flex-shrink:0;}
+.sugg-tag.pma{background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe;}
+.sugg-tag.grp{background:#fef3c7;color:#92400e;border:1px solid #fde68a;}
+.sugg-add{padding:2px 8px;font-size:9px;font-weight:700;background:#16a34a;
+  color:#fff;border:none;border-radius:2px;cursor:pointer;flex-shrink:0;}
+.sugg-add:hover{background:#15803d;}
+.sugg-none{font-size:10px;color:var(--faint);padding:8px;text-align:center;}
+.sugg-lib-hint{font-size:9px;color:var(--faint);padding:6px 8px;text-align:center;
+  background:#f9fafb;border:1px solid var(--border);border-radius:3px;margin-bottom:8px;}
+.sugg-cat{font-size:9px;color:var(--sub);margin-top:2px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;}
+.sugg-cat b{color:var(--text);font-weight:600;}
+.sugg-stores{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;}
+.sugg-store-chip{font-size:9px;background:#eff6ff;border:1px solid #bfdbfe;
+  border-radius:2px;padding:1px 6px;color:#1e40af;white-space:nowrap;}
+.sugg-store-chip.bs{background:#fef3c7;border-color:#fde68a;color:#92400e;}
+.sugg-store-chip.cur{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8;font-weight:700;}
+.sugg-item-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;}
+.sugg-tbl{width:100%;border-collapse:collapse;margin-top:5px;font-size:9px;}
+.sugg-tbl th{padding:3px 5px;background:#f3f4f6;color:var(--sub);font-weight:600;
+  text-align:center;border:1px solid var(--border);white-space:nowrap;}
+.sugg-tbl td{padding:3px 5px;text-align:center;border:1px solid var(--border);
+  font-size:11px;font-weight:700;color:var(--blue);}
+.sugg-tbl td.cur{background:#dbeafe;color:#1d4ed8;}
+.sugg-tbl td.bs{background:#fef3c7;color:#92400e;}
+.sugg-tbl td.na{color:var(--faint);font-weight:400;font-size:9px;}
+.sugg-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:4px;}
+.sugg-item-actions{display:flex;gap:3px;align-items:center;flex-shrink:0;margin-top:1px;}
+
+/* ── BEFORE / AFTER VIEW ────────────────────────────────────────── */
+.ba-wrap{display:flex;gap:8px;overflow-x:auto;width:100%;}
+.ba-col{flex:1;min-width:0;display:flex;flex-direction:column;}
+.ba-hd{font-size:9px;font-weight:700;text-align:center;padding:3px 6px;
+  border-radius:3px 3px 0 0;letter-spacing:.5px;text-transform:uppercase;flex-shrink:0;}
+.ba-hd.before{background:#f3f4f6;color:var(--sub);}
+.ba-hd.after{background:var(--blue-lt);color:var(--blue);}
+.ba-grid{flex:1;overflow-x:auto;border:1px solid var(--border);border-top:none;
+  border-radius:0 0 3px 3px;padding:8px 8px 4px;}
+.ba-grid::-webkit-scrollbar{height:5px;}
+.ba-grid::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:3px;}
+.ba-col{flex:1;min-width:220px;}
+.ba-toggle{display:flex;align-items:center;gap:4px;margin-bottom:6px;flex-shrink:0;}
+.ba-toggle-btn{padding:2px 9px;font-size:10px;font-weight:600;border:1px solid var(--border);
+  border-radius:3px;background:#fff;color:var(--sub);cursor:pointer;}
+.ba-toggle-btn.on{background:var(--blue);color:#fff;border-color:var(--blue);}
+</style>
+</head>
+<body>
+
+<div id="loadBar"><div class="lb-fill" id="lbFill"></div></div>
+<div id="errBanner" style="display:none">
+  <span>⚠ Something went wrong — your changes are safe</span>
+  <button onclick="retryRender()">Retry</button>
+  <button onclick="document.getElementById('errBanner').style.display='none'">✕</button>
+</div>
+<header class="tb">
+  <div class="logo">Shelf<b>IQ</b></div>
+  <div class="sep"></div>
+  <div class="store-nm" id="storeNm">Demo · 13079</div>
+  <div class="tb-right">
+    <div class="seg">
+      <button id="bBtn" class="on" onclick="setMetric('bpsd')">BPSD</button>
+      <button id="uBtn" onclick="setMetric('upsd')">UPSD</button>
+    </div>
+    <button class="tbtn" id="hmBtn" onclick="toggleHm()">Heatmap</button>
+    <button class="tbtn" id="cmpBtn" onclick="toggleCmp()">Compare</button>
+    <button class="tbtn" id="pmaBtn" onclick="openPmaPanel()">PMA</button>
+    <button class="tbtn" id="alertsBtn" onclick="openAlertsPanel()">Alerts <span id="alertCount"></span></button>
+    <label class="upload-lbl-2" id="libUploadLbl" style="display:none;">
+      ⊕ Library
+      <input type="file" id="libFi" accept=".csv,.xlsx,.xls" style="display:none" onchange="uploadLibrary(event)">
+    </label>
+    <label class="upload-lbl">
+      Upload CSV / XLSX
+      <input type="file" id="fi" accept=".csv,.xlsx,.xls" style="display:none" onchange="upload(event)">
+    </label>
+
+  </div>
+</header>
+
+<!-- ── TIME SERIES LAYOUT ──────────────────────────────────────────────────── -->
+<div class="layout ts-layout" id="tsLayout" style="display:none;">
+  <aside class="lp">
+    <div class="lp-head">Store Map</div>
+    <div class="lp-scroll" id="tsMapEl"></div>
+  </aside>
+  <div class="cp" id="tsCp" style="display:flex;flex-direction:column;overflow:hidden;">
+    <div class="ts-toolbar" id="tsToolbar" style="padding:10px 14px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"></div>
+    <div class="ts-sub-tabs" style="display:flex;border-bottom:1px solid var(--border);flex-shrink:0;">
+      <button class="ts-stab on" id="tsTabMacro" onclick="setTsTab('macro')">Macro Trends</button>
+      <button class="ts-stab" id="tsTabShelf" onclick="setTsTab('shelf')">Shelf Comparison</button>
+    </div>
+    <div class="ts-body" id="tsBody" style="flex:1;overflow:auto;"></div>
+  </div>
+</div>
+
+<script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ── STORE GRID DEFINITION ────────────────────────────────────────────────────
+// null = blank space (no cell rendered), string = shelf number
+const GRID = [
+  // main section: left wall (col 0) + fresh food + right wall (col 11)
+  { label: null, rows: [
+    [null, '610','611','612','613','614','615','616','617','618','619','620'],
+    ['609','636','635','634','633','632','631','630','629', null, null,'621'],
+    ['608','637','638','639','640','641','642','643', null, null, null,'622'],
+    ['607','652','651','650','649','648','647','646','645', null, null,'623'],
+    ['606','654','655','656','657','658','659','660','661', null, null,'624'],
+    ['605','668','667','666','665','664','663','662','678', null, null,'625'],
+    ['604','670','671','672','674','676','677', null, null, null, null,'626'],
+    ['603','685','684','683','682','681','680','679','476', null, null, null],
+    ['602', null, null, null, null, null, null, null, null, null, null, null],
+    ['601', null, null, null, null, null, null, null, null, null, null, null],
+    ['600', null, null, null, null, null, null, null, null, null, null, null],
+  ]},
+  { label: 'HPC / Beauty', rows: [
+    [null,'467','468','469','470','471','472','473', null, null, null, null],
+    [null,'466','465','464','463','462','461','460', null, null, null, null],
+    [null,'453','454','455','456','457','459', null, null, null, null, null],
+    [null,'452','451','450','449','448','447', null, null, null, null, null],
+    [null,'440','441','442','443','444','445', null, null, null, null, null],
+    [null,'416','417','418','419','438','437', null, null, null, null, null],
+    [null,'431','432','433','434','435','436', null, null, null, null, null],
+    [null, null,'429','430', null, null, null, null, null, null, null, null],
+  ]},
+];
+
+const CAT = {
+  '610':'นมเปรี้ยว','611':'นมพาส','612':'PMA31','613':'ขนมหวาน','614':'เบอร์เกอร์',
+  '615':'รองท้อง','616':'ไส้กรอก','617':'ข้าว,ไข่','618':'ข้าว,โอนิกิริ','619':'ข้าว',
+  '620':'Fresh RTC','621':'ไส้กรอกแพ็ก','622':'เนื้อแช่แข็ง','623':'เนื้อแช่แข็ง',
+  '624':'เนื้อสัตว์','625':'ทานเล่น (F)','626':'ข้าวแช่แข็ง',
+  '609':'น้ำผลไม้','608':'เบียร์ขวด','607':'RTD กระป๋อง','606':'ชูกำลัง',
+  '605':'น้ำอัดลม','604':'ไทยน้ำทิพย์','603':'ชา','602':'น้ำผลไม้',
+  '601':'นม','600':'น้ำดื่ม',
+};
+
+// ── DEMO DATA ────────────────────────────────────────────────────────────────
+const DEMO = {
+  '619':{store:'13079 · หมู่บ้านพฤกษาอเวนิว',fixture:'Open type',panel:'บานที่ 10',group:'Fresh Food',slots:[
+    {f:1,p:5,fc:1,pma:'Chilled Meal 1',upsd:2.54,bpsd:47.50},
+    {f:1,p:6,fc:1,pma:'Chilled Meal 1',upsd:3.63,bpsd:67.75},
+    {f:1,p:7,fc:1,pma:'Chilled Meal 1',upsd:3.04,bpsd:55.45},
+    {f:1,p:8,fc:1,pma:'Chilled Meal 1',upsd:1.25,bpsd:51.24},
+    {f:2,p:1,fc:1,pma:'Chilled Meal 1',upsd:8.67,bpsd:239.59},
+    {f:2,p:2,fc:1,pma:'Chilled Meal 1',upsd:9.04,bpsd:252.97},
+    {f:2,p:3,fc:1,pma:'Chilled Meal 1',upsd:5.83,bpsd:155.86},
+    {f:2,p:4,fc:1,pma:'Chilled Meal 1',upsd:7.17,bpsd:191.67},
+    {f:2,p:5,fc:1,pma:'Chilled Meal 1',upsd:4.83,bpsd:105.73},
+    {f:2,p:6,fc:1,pma:'Chilled Meal 1',upsd:1.46,bpsd:46.61},
+    {f:2,p:7,fc:1,pma:'Chilled Meal 1',upsd:3.17,bpsd:79.08},
+    {f:2,p:8,fc:1,pma:'Chilled Meal 1',upsd:2.00,bpsd:69.53},
+    {f:2,p:9,fc:1,pma:'Chilled Meal 1',upsd:1.29,bpsd:45.43},
+    {f:3,p:1,fc:1,pma:'Chilled Meal 2',upsd:0.92,bpsd:58.78},
+    {f:3,p:2,fc:1,pma:'Chilled Meal 2',upsd:1.38,bpsd:100.96},
+    {f:4,p:1,fc:1,pma:'Chilled Meal 2',upsd:0.38,bpsd:20.68},
+    {f:4,p:2,fc:1,pma:'Chilled Meal 2',upsd:0.88,bpsd:39.82},
+    {f:4,p:3,fc:1,pma:'Chilled Meal 2',upsd:2.08,bpsd:125.49},
+    {f:5,p:1,fc:1,pma:'Chilled Meal 1',upsd:1.83,bpsd:99.26},
+    {f:5,p:2,fc:1,pma:'Chilled Meal 1',upsd:1.79,bpsd:96.72},
+    {f:5,p:3,fc:1,pma:'Chilled Meal 1',upsd:2.13,bpsd:116.24},
+    {f:6,p:1,fc:1,pma:'Chilled Meal 1',upsd:8.96,bpsd:377.56},
+    {f:6,p:2,fc:1,pma:'Chilled Meal 1',upsd:1.54,bpsd:59.47},
+  ]},
+  '620':{store:'13079 · หมู่บ้านพฤกษาอเวนิว',fixture:'Open type',panel:'บานที่ 11',group:'Fresh Food',slots:[
+    {f:1,p:1,fc:1,pma:'Onigiri Mix',upsd:4.2,bpsd:117.6},
+    {f:1,p:2,fc:2,pma:'Onigiri Mix',upsd:6.8,bpsd:190.4},
+    {f:1,p:3,fc:1,pma:'Rice Bowl',upsd:3.5,bpsd:105.0},
+    {f:2,p:1,fc:2,pma:'Rice Bowl Premium',upsd:7.2,bpsd:345.6},
+    {f:2,p:2,fc:2,pma:'Rice Bowl Premium',upsd:8.9,bpsd:427.2},
+    {f:2,p:3,fc:1,pma:'Rice Bowl Premium',upsd:5.4,bpsd:259.2},
+    {f:2,p:4,fc:1,pma:'Rice Bowl Std',upsd:9.3,bpsd:260.4},
+    {f:2,p:5,fc:2,pma:'Rice Bowl Std',upsd:10.1,bpsd:282.8},
+    {f:3,p:1,fc:1,pma:'Sandwich',upsd:2.3,bpsd:115.0},
+    {f:3,p:2,fc:1,pma:'Sandwich',upsd:1.9,bpsd:95.0},
+    {f:3,p:3,fc:1,pma:'Wrap',upsd:1.4,bpsd:91.0},
+    {f:4,p:1,fc:1,pma:'Salad',upsd:0.7,bpsd:35.0},
+    {f:4,p:2,fc:1,pma:'Salad',upsd:1.2,bpsd:60.0},
+    {f:4,p:3,fc:1,pma:'Fruit Cup',upsd:2.8,bpsd:84.0},
+    {f:5,p:1,fc:2,pma:'Dim Sum',upsd:6.1,bpsd:183.0},
+    {f:5,p:2,fc:2,pma:'Dim Sum',upsd:7.4,bpsd:222.0},
+    {f:6,p:1,fc:1,pma:'Rice Bowl Std',upsd:8.2,bpsd:229.6},
+    {f:6,p:2,fc:2,pma:'Rice Bowl Std',upsd:11.5,bpsd:322.0},
+    {f:6,p:3,fc:1,pma:'Rice Bowl Std',upsd:7.6,bpsd:212.8},
+  ]},
+};
+
+// ── RENDER SCHEDULER ─────────────────────────────────────────────────────────
+let _rafPending  = false;
+let _rafAssort   = false;
+let _rafRp       = false;
+let _inStoreCache = null;
+
+function schedRender(){ if(_rafPending) return; _rafPending=true; requestAnimationFrame(()=>{ _rafPending=false; safeRenderAll(); }); }
+function schedAssort(){ if(_rafAssort) return; _rafAssort=true; requestAnimationFrame(()=>{ _rafAssort=false; renderAssortView(); }); }
+function schedRp(){
+  if(_rafRp) return; _rafRp=true;
+  requestAnimationFrame(()=>{
+    _rafRp=false;
+    // if library tab is visible, defer heavy rebuild — just update the badge
+    if(assortTab==='library' && _libDirty){
+      _updateRpBadgeOnly();
+      markLibDirty(); // schedule deferred full rebuild
+    } else {
+      try{ renderAssortRp(); } catch(e){}
+    }
+  });
+}
+function _updateRpBadgeOnly(){
+  const removedCount=Object.values(slotChanges).filter(c=>c.status==='removed'||c.status==='replaced').length;
+  const badge=document.getElementById('removedBadge');
+  if(badge) badge.textContent=removedCount>0?`(${removedCount})`:'';
+}
+function schedAssortFull(){ if(_rafAssort) return; _rafAssort=true; requestAnimationFrame(()=>{ _rafAssort=false; try{ renderAssortMap(); renderAssortView(); renderAssortRp(); }catch(e){ showError('Map update failed'); } }); }
+// ── LOADING BAR ──────────────────────────────────────────────────────────────
+let _lbTimer=null, _lbVal=0;
+function loadStart(label=''){
+  const bar=document.getElementById('loadBar'), fill=document.getElementById('lbFill');
+  if(!bar||!fill) return;
+  clearTimeout(_lbTimer); _lbVal=15;
+  bar.classList.add('active'); fill.style.width=_lbVal+'%';
+  // crawl toward 85% while waiting
+  _lbTimer=setInterval(()=>{
+    if(_lbVal<82){ _lbVal+=Math.random()*8; fill.style.width=Math.min(_lbVal,82)+'%'; }
+  },200);
+}
+function loadEnd(){
+  const bar=document.getElementById('loadBar'), fill=document.getElementById('lbFill');
+  if(!bar||!fill) return;
+  clearTimeout(_lbTimer); _lbVal=100;
+  fill.style.width='100%';
+  setTimeout(()=>{ bar.classList.remove('active'); fill.style.width='0%'; },350);
+}
+function showError(msg){
+  const b=document.getElementById('errBanner'); if(!b) return;
+  b.querySelector('span') && (b.querySelector('span').textContent='⚠ '+msg);
+  b.style.display='flex';
+  setTimeout(()=>{ b.style.display='none'; },6000);
+}
+function retryRender(){
+  document.getElementById('errBanner').style.display='none';
+  try{ if(appMode==='assort'){ renderAssortView(); renderAssortRp(); } else renderAll(); }
+  catch(e){ showError('Retry failed — try refreshing the page'); }
+}
+
+// ── SAFE RENDER WRAPPERS ──────────────────────────────────────────────────────
+function safeRenderAssortView(){
+  try{ renderAssortView(); }
+  catch(e){ console.error('renderAssortView error:',e); showError('Shelf view failed to update'); }
+}
+function safeRenderRp(){
+  try{ renderAssortRp(); }
+  catch(e){ console.error('renderAssortRp error:',e); showError('Panel failed to update'); }
+}
+function safeRenderAll(){
+  try{ renderAll(); }
+  catch(e){ console.error('renderAll error:',e); showError('View failed to update'); }
+}
+
+// ── STAGGERED ASSORT RENDER ───────────────────────────────────────────────────
+// Shelf grid fires first, right panel fires 120ms later to avoid same-frame overload
+function schedAssortStaggered(){
+  if(_rafAssort) return; _rafAssort=true;
+  requestAnimationFrame(()=>{
+    _rafAssort=false;
+    safeRenderAssortView();
+    setTimeout(()=>{ safeRenderRp(); }, 120);
+  });
+}
+
+function invalidateInStoreCache(){ _inStoreCache=null; _libDirty=true; }
+
+// Library panel decoupling — only rebuild when visible + user is idle
+let _libDirty   = false;
+let _libDebTimer = null;
+function markLibDirty(){
+  _libDirty=true;
+  clearTimeout(_libDebTimer);
+  _libDebTimer=setTimeout(()=>{
+    if(_libDirty && assortTab==='library' && appMode==='assort'){
+      _libDirty=false;
+      try{ renderAssortRp(); } catch(e){}
+    }
+  }, 480);
+}
+function normaliseProductName(str){
+  if(!str) return '';
+  // strip leading numeric code, lowercase, collapse whitespace
+  return str.replace(/^\d+\s*/,'').toLowerCase().replace(/\s+/g,' ').trim();
+}
+function getInStoreNames(){
+  if(_inStoreCache) return _inStoreCache;
+  const s=new Set();
+  Object.keys(shelves).forEach(no=>{
+    (shelves[no]?.slots||[]).filter(x=>!x._removed).forEach(x=>{
+      const n=normaliseProductName(x.product||'');
+      if(n) s.add(n);
+      // also store just the first 4 words as a fuzzy key
+      const short=n.split(' ').slice(0,4).join(' ');
+      if(short&&short!==n) s.add(short);
+    });
+  });
+  _inStoreCache=s; return s;
+}
+function isInStore(libItemName){
+  const s=getInStoreNames();
+  const n=normaliseProductName(libItemName);
+  if(!n) return false;
+  // exact normalised match
+  if(s.has(n)) return true;
+  // short key match (first 4 words)
+  const short=n.split(' ').slice(0,4).join(' ');
+  return s.has(short);
+}
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let shelves  = JSON.parse(JSON.stringify(DEMO));
+let metric   = 'bpsd';
+let hmOn     = false;
+let cmpMode  = false;
+let cmpView  = 'grid';   // 'grid' | 'table'
+let moTab    = 'shelves'; // overlay sidebar tab
+let pmaTab   = 'pma';     // right-panel PMA sidebar tab
+let pmaFilter = '';
+
+// ── DEMO LIBRARY DATA ────────────────────────────────────────────────────────
+// Pre-loaded dummy products for testing the Suggestion system.
+// Fields: code, name, pma, group, category, subCategory, bpsd, upsd, bpsdByStore
+// bpsdByStore keys = store numbers (e.g. "13079") or "BS" for benchmark
+const DEMO_LIBRARY = [
+  // ── Sub-Category: Chilled Rice Meal ── Category: Fresh Food ──
+  {code:'L001',name:'Chicken Teriyaki Meal',    pma:'Chilled Meal 1',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:240,upsd:4.80, bpsdByStore:{13079:240,13080:195,BS:220}},
+  {code:'L002',name:'Basil Pork Rice',          pma:'Chilled Meal 1',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:210,upsd:4.20, bpsdByStore:{13079:210,13080:180,BS:200}},
+  {code:'L003',name:'Green Curry Rice',         pma:'Chilled Meal 1',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:185,upsd:3.70, bpsdByStore:{13079:185,13080:160,BS:175}},
+  {code:'L004',name:'Tom Yum Fried Rice',       pma:'Chilled Meal 1',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:165,upsd:3.30, bpsdByStore:{13079:165,13080:140,BS:158}},
+  {code:'L005',name:'Pork Rice Combo Set',      pma:'Chilled Meal 1',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:155,upsd:3.10, bpsdByStore:{13079:155,13080:130,BS:148}},
+  {code:'L006',name:'Pad See Ew Chicken',       pma:'Chilled Meal 2',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:130,upsd:2.60, bpsdByStore:{13079:130,13080:115,BS:125}},
+  {code:'L007',name:'Kaopod Moo Grob',          pma:'Chilled Meal 2',    group:'Fresh Food', category:'Fresh Food', subCategory:'Chilled Rice Meal', bpsd:110,upsd:2.20, bpsdByStore:{13079:110,13080: 95,BS:105}},
+  // ── Sub-Category: Rice Bowl ── Category: Fresh Food ──
+  {code:'L011',name:'Wagyu Beef Don',           pma:'Rice Bowl Premium', group:'Fresh Food', category:'Fresh Food', subCategory:'Rice Bowl',         bpsd:560,upsd:10.00,bpsdByStore:{13079:560,13080:490,BS:530}},
+  {code:'L012',name:'Salmon Ikura Don',         pma:'Rice Bowl Premium', group:'Fresh Food', category:'Fresh Food', subCategory:'Rice Bowl',         bpsd:520,upsd:9.20, bpsdByStore:{13079:520,13080:455,BS:495}},
+  {code:'L013',name:'Lobster Bisque Bowl',      pma:'Rice Bowl Premium', group:'Fresh Food', category:'Fresh Food', subCategory:'Rice Bowl',         bpsd:480,upsd:8.50, bpsdByStore:{13079:480,13080:420,BS:460}},
+  {code:'L014',name:'Gyudon Rice Bowl',         pma:'Rice Bowl Std',     group:'Fresh Food', category:'Fresh Food', subCategory:'Rice Bowl',         bpsd:275,upsd:7.80, bpsdByStore:{13079:275,13080:240,BS:260}},
+  {code:'L015',name:'Tonkatsu Rice Bowl',       pma:'Rice Bowl Std',     group:'Fresh Food', category:'Fresh Food', subCategory:'Rice Bowl',         bpsd:260,upsd:7.40, bpsdByStore:{13079:260,13080:225,BS:248}},
+  {code:'L016',name:'Chicken Karaage Bowl',     pma:'Rice Bowl Std',     group:'Fresh Food', category:'Fresh Food', subCategory:'Rice Bowl',         bpsd:245,upsd:7.00, bpsdByStore:{13079:245,13080:210,BS:235}},
+  // ── Sub-Category: Japanese Grab & Go ── Category: Fresh Food ──
+  {code:'L008',name:'Salmon Onigiri',           pma:'Onigiri Mix',       group:'Fresh Food', category:'Fresh Food', subCategory:'Japanese Grab & Go',bpsd:175,upsd:5.00, bpsdByStore:{13079:175,13080:155,BS:168}},
+  {code:'L009',name:'Tuna Mayo Onigiri',        pma:'Onigiri Mix',       group:'Fresh Food', category:'Fresh Food', subCategory:'Japanese Grab & Go',bpsd:168,upsd:4.80, bpsdByStore:{13079:168,13080:148,BS:160}},
+  {code:'L010',name:'Nori Beef Onigiri',        pma:'Onigiri Mix',       group:'Fresh Food', category:'Fresh Food', subCategory:'Japanese Grab & Go',bpsd:142,upsd:4.05, bpsdByStore:{13079:142,13080:125,BS:136}},
+  {code:'L026',name:'Har Gow (4pc)',            pma:'Dim Sum',           group:'Fresh Food', category:'Fresh Food', subCategory:'Japanese Grab & Go',bpsd:215,upsd:7.00, bpsdByStore:{13079:215,13080:188,BS:205}},
+  {code:'L027',name:'Siu Mai (6pc)',            pma:'Dim Sum',           group:'Fresh Food', category:'Fresh Food', subCategory:'Japanese Grab & Go',bpsd:200,upsd:6.50, bpsdByStore:{13079:200,13080:175,BS:192}},
+  {code:'L028',name:'Char Siu Bao (3pc)',       pma:'Dim Sum',           group:'Fresh Food', category:'Fresh Food', subCategory:'Japanese Grab & Go',bpsd:190,upsd:6.20, bpsdByStore:{13079:190,13080:165,BS:182}},
+  // ── Sub-Category: Sandwich & Wrap ── Category: Fresh Food ──
+  {code:'L017',name:'Club Sandwich',            pma:'Sandwich',          group:'Fresh Food', category:'Fresh Food', subCategory:'Sandwich & Wrap',   bpsd:120,upsd:2.40, bpsdByStore:{13079:120,13080:105,BS:114}},
+  {code:'L018',name:'BLT Sandwich',             pma:'Sandwich',          group:'Fresh Food', category:'Fresh Food', subCategory:'Sandwich & Wrap',   bpsd:105,upsd:2.10, bpsdByStore:{13079:105,13080: 92,BS: 99}},
+  {code:'L019',name:'Egg Mayo Sandwich',        pma:'Sandwich',          group:'Fresh Food', category:'Fresh Food', subCategory:'Sandwich & Wrap',   bpsd: 98,upsd:1.96, bpsdByStore:{13079: 98,13080: 85,BS: 93}},
+  {code:'L020',name:'Chicken Caesar Wrap',      pma:'Wrap',              group:'Fresh Food', category:'Fresh Food', subCategory:'Sandwich & Wrap',   bpsd:112,upsd:1.80, bpsdByStore:{13079:112,13080: 98,BS:107}},
+  {code:'L021',name:'Tuna Avocado Wrap',        pma:'Wrap',              group:'Fresh Food', category:'Fresh Food', subCategory:'Sandwich & Wrap',   bpsd:105,upsd:1.68, bpsdByStore:{13079:105,13080: 91,BS: 99}},
+  // ── Sub-Category: Fresh Snack ── Category: Fresh Food ──
+  {code:'L022',name:'Caesar Salad',             pma:'Salad',             group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 72,upsd:1.20, bpsdByStore:{13079: 72,13080: 62,BS: 68}},
+  {code:'L023',name:'Greek Salad',              pma:'Salad',             group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 65,upsd:1.08, bpsdByStore:{13079: 65,13080: 56,BS: 62}},
+  {code:'L024',name:'Watermelon Cube Cup',      pma:'Fruit Cup',         group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 95,upsd:2.80, bpsdByStore:{13079: 95,13080: 82,BS: 90}},
+  {code:'L025',name:'Mixed Berries Cup',        pma:'Fruit Cup',         group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 88,upsd:2.50, bpsdByStore:{13079: 88,13080: 76,BS: 84}},
+  {code:'L029',name:'Mango Sticky Rice',        pma:'Dessert',           group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 95,upsd:2.38, bpsdByStore:{13079: 95,13080: 80,BS: 90}},
+  {code:'L030',name:'Tiramisu Cup',             pma:'Dessert',           group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 88,upsd:2.20, bpsdByStore:{13079: 88,13080: 74,BS: 83}},
+  {code:'L031',name:'Panna Cotta',              pma:'Dessert',           group:'Fresh Food', category:'Fresh Food', subCategory:'Fresh Snack',       bpsd: 75,upsd:1.88, bpsdByStore:{13079: 75,13080: 63,BS: 71}},
+  // ── Category: Dairy ──
+  {code:'L032',name:'UHT Full Cream Milk 250ml',pma:'UHT Milk',          group:'Dairy',      category:'Dairy',      subCategory:'Milk',              bpsd:320,upsd:6.50, bpsdByStore:{13079:320,13080:285,BS:305}},
+  {code:'L033',name:'Chocolate Milk 200ml',     pma:'Flavoured Milk',    group:'Dairy',      category:'Dairy',      subCategory:'Milk',              bpsd:280,upsd:5.60, bpsdByStore:{13079:280,13080:248,BS:268}},
+  {code:'L034',name:'Greek Yogurt',             pma:'Yogurt',            group:'Dairy',      category:'Dairy',      subCategory:'Fermented',         bpsd:250,upsd:4.00, bpsdByStore:{13079:250,13080:218,BS:238}},
+  {code:'L035',name:'Yakult 5-pack',            pma:'Probiotic Drink',   group:'Dairy',      category:'Dairy',      subCategory:'Fermented',         bpsd:350,upsd:7.00, bpsdByStore:{13079:350,13080:308,BS:335}},
+];
+
+// ── ASSORT STATE ──────────────────────────────────────────────────────────────
+let appMode      = 'analyse';  // 'analyse' | 'assort'
+let assortTab    = 'library';  // 'library' | 'removed' | 'plan' | 'pma'
+let assortSelSlot = null;      // {no,f,p} - selected slot in assort view
+let assortNo     = null;       // last clicked shelf in assort (for right-panel context)
+let assortList   = [];         // shelves open in assort multi-view
+let library      = [...DEMO_LIBRARY]; // [{code,name,pma,group,bpsd,upsd}] — pre-loaded with demo data
+let libraryStoreKeys = [];            // all store keys seen in uploaded library (for consistent BPSD columns)
+let libFilter    = '';
+let libGrpFilter = '';
+let libSort      = 'bpsd'; // 'bpsd'|'upsd'|'name'
+let libHideInStore = false;
+let libPage      = 1;       // virtual scroll page
+let libIncludeZero = false; // include zero-BPSD products in suggestions
+
+// ── TIME SERIES STATE ─────────────────────────────────────────────────────────
+let tsTab        = 'macro';   // 'macro' | 'shelf'
+let periods      = {};        // {label: {shelves: {...}}}  — loaded period snapshots
+let tsPeriodA    = null;      // selected period A label
+let tsPeriodB    = null;      // selected period B label
+let tsShelves    = [];        // shelves selected for comparison (shelf tab)
+let tsTrendOn    = false;     // trend overlay toggle on store map
+let tsShelfMode  = 'heatmap'; // 'heatmap' | 'trend' — shelf comparison coloring mode
+let slotChanges  = {};         // K(no,f,p) → change record
+let dragPayload  = null;       // {type:'slot'|'lib', ...}
+let sugg_expanded  = new Set(); // K(no,f,p) keys whose suggestion section is open
+let sugg_showAll   = new Set(); // K(no,f,p) keys showing all suggestions (not just top 6)
+let swapSrc      = null;       // {no,f,p} — assort swap source slot
+let hiddenFloors = {};         // {shelfNo: Set<floorNum>}
+let hmTray       = false;
+let cohPaint     = 'A';
+let slotCohDrag  = false;
+
+// ── GROUP COLOR MAP ───────────────────────────────────────────────────────────
+const GRP_PAL = [
+  ['#d1fae5','#065f46','#6ee7b7'],['#dbeafe','#1e40af','#93c5fd'],
+  ['#fef3c7','#92400e','#fcd34d'],['#ede9fe','#5b21b6','#c4b5fd'],
+  ['#fce7f3','#9d174d','#f9a8d4'],['#e0f2fe','#0c4a6e','#7dd3fc'],
+  ['#ffedd5','#7c2d12','#fb923c'],['#f0fdf4','#14532d','#4ade80'],
+];
+const GRP_COLORS = {}; let _gci = 0;
+function grpColor(g){ if(!g||g==='—')return null; if(!GRP_COLORS[g])GRP_COLORS[g]=GRP_PAL[_gci++%GRP_PAL.length]; return GRP_COLORS[g]; }
+
+// ── ALERT RULES ───────────────────────────────────────────────────────────────
+// [{id, dimension:'all'|'group'|'pma'|'fixture', value:'', metric:'upsd'|'bpsd', op:'<'|'>'|'<='|'>=', threshold:number}]
+let alertRules = [];
+let _ruleId = 1;
+
+function evalAlertRules(no, sl){
+  if(!sl) return false;
+  const slGrp   = sl.group  || shelves[no]?.group   || '';
+  const slPma   = sl.pma    || '';
+  const slFix   = shelves[no]?.fixture || '';
+  for(const r of alertRules){
+    let dim_match = false;
+    if(r.dimension==='all')     dim_match = true;
+    else if(r.dimension==='group')   dim_match = slGrp   === r.value;
+    else if(r.dimension==='pma')     dim_match = slPma   === r.value;
+    else if(r.dimension==='fixture') dim_match = slFix   === r.value;
+    if(!dim_match) continue;
+    const val = sl[r.metric];
+    if(val==null) continue;
+    const triggered = r.op==='<'?val<r.threshold:r.op==='>'?val>r.threshold:
+                      r.op==='<='?val<=r.threshold:val>=r.threshold;
+    if(triggered) return true;
+  }
+  return false;
+}
+// upsdWarn replaced by evalAlertRules
+function cleanName(str){
+  if(!str) return '';
+  return str.replace(/^\d+\s*/, '').trim();
+}
+function shelfHasAlert(no){
+  const sh=shelves[no]; if(!sh) return false;
+  return (sh.slots||[]).some(s=>evalAlertRules(no,s));
+}
+function toggleFloor(no,f){
+  if(!hiddenFloors[no]) hiddenFloors[no]=new Set();
+  if(hiddenFloors[no].has(+f)) hiddenFloors[no].delete(+f);
+  else hiddenFloors[no].add(+f);
+  renderCenter();
+  if(appMode==='assort') renderAssortView();
+}
+let activeNo = null;
+let cmpList  = [];
+let cohMode  = false;
+let cohs     = {A:new Set(), B:new Set(), C:new Set()};
+let selSlot  = null;
+
+// ── HELPERS ──────────────────────────────────────────────────────────────────
+const K    = (no,f,p) => `${no}:${f}:${p}`;
+const cohOf = k => cohs.A.has(k)?'A':cohs.B.has(k)?'B':cohs.C.has(k)?'C':null;
+const getSlot = (no,f,p) => (shelves[no]?.slots||[]).find(s=>s.f==f&&s.p==p)||null;
+
+function tot(no,m){ return (shelves[no]?.slots||[]).reduce((s,x)=>s+(x[m]||0),0); }
+// AFTER = current slot values, excluding removed
+function totAfter(no,m){ return (shelves[no]?.slots||[]).filter(x=>!x._removed).reduce((s,x)=>s+(x[m]||0),0); }
+// BEFORE = reconstruct using slotChanges old values; unchanged slots use current value
+function totBefore(no,m){
+  const slots=shelves[no]?.slots||[];
+  return slots.reduce((s,x)=>{
+    const k=K(no,x.f,x.p);
+    const ch=slotChanges[k];
+    // if this slot was changed, use the original value
+    if(ch) return s+(ch['old'+m.charAt(0).toUpperCase()+m.slice(1)]||0);
+    // if this slot is now removed but wasn't originally, it had its original bpsd
+    return s+(x[m]||0);
+  },0);
+}
+function slotsAfter(no){ return (shelves[no]?.slots||[]).filter(x=>!x._removed).length; }
+function slotsBefore(no){
+  const slots=shelves[no]?.slots||[];
+  // count slots that weren't originally empty (have a product or pma in their original state)
+  return slots.filter(x=>{
+    const k=K(no,x.f,x.p); const ch=slotChanges[k];
+    if(ch){ return !!(ch.oldProduct||ch.oldPma); }
+    return !x._removed;
+  }).length;
+}
+function avg(no,m){
+  const v=(shelves[no]?.slots||[]).map(x=>x[m]).filter(x=>x!=null);
+  return v.length ? v.reduce((a,b)=>a+b,0)/v.length : 0;
+}
+function fmt(v,m){ if(v==null||isNaN(v))return'—'; return m==='upsd'?v.toFixed(2):Math.round(v).toLocaleString(); }
+
+function hmBg(val, allVals){
+  if(!hmOn || val==null) return null;
+  return _hmBgCalc(val, allVals);
+}
+function hmBgForce(val, allVals){
+  if(val==null) return null;
+  return _hmBgCalc(val, allVals);
+}
+function _hmBgCalc(val, allVals){
+  const s=[...allVals].sort((a,b)=>a-b), n=s.length;
+  if(!n) return null;
+  const r = s.filter(x=>x<=val).length/n;
+  if(r>=.8) return '#dcfce7';
+  if(r>=.6) return '#fef9c3';
+  if(r>=.4) return '#fff7ed';
+  if(r>=.2) return '#ffe4e6';
+  return '#fecaca';
+}
+
+// ── DRAG-TO-SELECT ───────────────────────────────────────────────────────────
+let isDragging = false;
+let dragAdding = true;
+
+function startDrag(no){
+  if(!shelves[no]) return;
+  isDragging = true;
+  if(!cmpMode){
+    cmpMode = true;
+    document.getElementById('cmpBtn').classList.add('on');
+  }
+  dragAdding = !cmpList.includes(no);
+  _applyDrag(no);
+}
+function duringDrag(no){
+  if(!isDragging || !shelves[no]) return;
+  _applyDrag(no);
+}
+function _applyDrag(no){
+  if(dragAdding){ if(!cmpList.includes(no)) cmpList.push(no); }
+  else           { cmpList = cmpList.filter(x=>x!==no); }
+  renderMaps();
+}
+function stopDrag(){
+  if(!isDragging) return;
+  isDragging = false;
+  renderAll(); // final full render (center too)
+}
+function renderMaps(){ schedRender(); }
+document.addEventListener('mouseup', stopDrag);
+document.addEventListener('mouseleave', stopDrag);
+
+// ── ASSORT MAP DRAG-TO-SELECT ─────────────────────────────────────────────────
+let isAssortDragging = false, assortDragAdding = true;
+function startAssortDrag(no){
+  if(!shelves[no]) return;
+  isAssortDragging=true;
+  assortDragAdding=!assortList.includes(no);
+  _applyAssortDrag(no);
+}
+function duringAssortDrag(no){
+  if(!isAssortDragging||!shelves[no]) return;
+  _applyAssortDrag(no);
+}
+function _applyAssortDrag(no){
+  if(assortDragAdding && !assortList.includes(no)){
+    assortList.push(no);
+  } else if(!assortDragAdding && assortList.includes(no)){
+    assortList=assortList.filter(x=>x!==no);
+  } else { return; }
+  assortNo=assortList[assortList.length-1]||null;
+  schedAssortFull(); // batched via RAF — won't fire more than once per frame
+}
+document.addEventListener('mouseup',()=>{ isAssortDragging=false; });
+
+// ── RENDER: STORE MAP ────────────────────────────────────────────────────────
+function cmpHmStyle(no){
+  // colour scale relative to the selected cmpList only
+  if(!cmpList.length || !cmpList.includes(no)) return null;
+  const vals = cmpList.map(n=>avg(n,metric)).filter(v=>v>0).sort((a,b)=>a-b);
+  if(!vals.length) return null;
+  const v = avg(no,metric); if(!v) return null;
+  const r = vals.filter(x=>x<=v).length/vals.length;
+  if(r>=.8) return {bg:'#dcfce7',col:'#15803d',bd:'#86efac'};
+  if(r>=.6) return {bg:'#fef9c3',col:'#92400e',bd:'#fde047'};
+  if(r>=.4) return {bg:'#fff7ed',col:'#9a3412',bd:'#fdba74'};
+  if(r>=.2) return {bg:'#ffe4e6',col:'#9f1239',bd:'#fca5a5'};
+  return      {bg:'#fecaca',col:'#7f1d1d',bd:'#f87171'};
+}
+
+function dominantGroup(no){
+  // compute dominant slot-level group for a shelf (for map coloring)
+  const sh = shelves[no]; if(!sh) return '';
+  const cnt = {};
+  (sh.slots||[]).forEach(s=>{ const g=s.group||sh.group||''; if(g) cnt[g]=(cnt[g]||0)+1; });
+  const top = Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+  return top ? top[0] : (sh.group||'');
+}
+
+function buildMapCells(forAssort){
+  let h=''; const legend={};
+  GRID.forEach(sec=>{
+    if(sec.label) h+=`<div class="sec-row">${sec.label}</div>`;
+    sec.rows.forEach(row=>{
+      h+='<div class="map-row">';
+      row.forEach(no=>{
+        if(!no){h+='<div class="mc blank"></div>';return;}
+        const live=!!shelves[no];
+        const isSel = forAssort ? assortList.includes(no) : (!cmpMode&&activeNo===no);
+        const isCmp = !forAssort && cmpList.includes(no);
+        const tip=`${no}${CAT[no]?' · '+CAT[no]:''}`;
+        let cls,st='';
+        if(!live){ cls='mc dead'; }
+        else if(isSel){ cls='mc act'; }
+        else if(isCmp){
+          const hm=cmpHmStyle(no);
+          if(hm){cls='mc live';st=`style="background:${hm.bg};color:${hm.col};border-color:${hm.bd}"`;
+          }else{cls='mc cmp';}
+        } else {
+          const alertFlag = shelfHasAlert(no) ? ';box-shadow:inset 0 0 0 2px #ef4444' : '';
+          if(forAssort && hmOn){
+            // assort map: heatmap coloring same as analyse
+            const hm=cmpHmStyle(no);
+            if(hm){cls='mc live';st=`style="background:${hm.bg};color:${hm.col};border-color:${hm.bd}${alertFlag}"`;
+            }else{cls='mc live'; if(alertFlag) st=`style="${alertFlag.slice(1)}"`;} 
+          } else {
+            // group orientation colors
+            const hasSelection = cmpList.length>0 || (activeNo && !forAssort);
+            const dg = (forAssort ? assortList.length>0 : hasSelection) ? '' : dominantGroup(no);
+            const gc = dg ? grpColor(dg) : null;
+            if(gc){cls='mc live';st=`style="background:${gc[0]};color:${gc[1]};border-color:${gc[2]}${alertFlag}"`;
+              if(dg)legend[dg]=gc;
+            }else{cls='mc live'; if(alertFlag) st=`style="${alertFlag.slice(1)}"`;} 
+          }
+        }
+        if(forAssort){
+          h+=`<div class="${cls}" ${st} title="${tip}" ${live?`onmousedown="event.preventDefault();startAssortDrag('${no}')" onmouseover="duringAssortDrag('${no}')"`:''} >${no}</div>`;
+        } else {
+          h+=`<div class="${cls}" ${st} title="${tip}" ${live?`onmousedown="event.preventDefault();startDrag('${no}')" onmouseover="duringDrag('${no}')"`:''} >${no}</div>`;
+        }
+      });
+      h+='</div>';
+    });
+  });
+  return {h,legend};
+}
+
+function renderMap(){
+  const {h}=buildMapCells(false);
+  document.getElementById('mapEl').innerHTML=h;
+}
+function renderAssortMap(){
+  const el=document.getElementById('assortMapEl'); if(!el) return;
+  const {h,legend}=buildMapCells(true);
+  el.innerHTML=h;
+  const lgEl=document.getElementById('assortLegend');
+  if(lgEl){
+    const keys=Object.keys(legend);
+    lgEl.style.display=keys.length?'flex':'none';
+    lgEl.innerHTML=keys.map(g=>`<div class="legend-item"><div class="legend-dot" style="background:${legend[g][0]};border:1px solid ${legend[g][2]}"></div><span class="legend-lbl">${g}</span></div>`).join('');
+  }
+}
+
+// ── RENDER: SHELF DETAIL ─────────────────────────────────────────────────────
+function renderDetail(no, compact=false, forAssort=false){
+  const sh = shelves[no]; if(!sh) return '';
+  const slots = sh.slots;
+  const maxF = Math.max(...slots.map(s=>s.f));
+  const maxP = Math.max(...slots.map(s=>s.p));
+  const allV = slots.map(s=>s[metric]).filter(x=>x!=null&&x>=0);
+  const trayV = {};
+  if(hmTray){ slots.forEach(s=>{ if(!trayV[s.f])trayV[s.f]=[]; if(s[metric]!=null)trayV[s.f].push(s[metric]); }); }
+  const smap = {}; slots.forEach(s=>{ smap[`${s.f}-${s.p}`]=s; });
+  const sm = compact ? ' sl-sm' : '';
+  const hc = compact ? ' hdr-cell-sm' : '';
+  const avgCls = compact ? 'fl-avg-cell fl-avg-cell-sm' : 'fl-avg-cell';
+  const avgHdrCls = compact ? 'fl-avg-hdr fl-avg-hdr-sm' : 'fl-avg-hdr';
+
+  let h = '';
+  if(cohMode && !forAssort){
+    h+=`<div class="coh-paint-bar"><span>Paint:</span>
+      ${['A','B','C','clr'].map(c=>`<button class="cpb${cohPaint===c?' on ':' '}${c}" onclick="cohPaint='${c}';renderCenter()">${c==='clr'?'Clear':c==='A'?'Green':c==='B'?'Red':'Amber'}</button>`).join('')}
+    </div>`;
+  }
+  // col headers
+  h += `<div class="hdr-row"><div class="hdr-corner"></div>`;
+  h += `<div class="${avgHdrCls}" title="Floor average">Avg</div>`;
+  for(let p=1;p<=maxP;p++) h+=`<div class="hdr-cell${hc}">P${p}</div>`;
+  h += '</div>';
+  // pre-compute floor avgs for heatmap normalisation across floors
+  const floorAvgs = [];
+  for(let f=1;f<=maxF;f++){
+    const fv=slots.filter(s=>s.f==f&&!s._removed).map(s=>s[metric]).filter(v=>v!=null&&v>=0);
+    floorAvgs[f]=fv.length?fv.reduce((a,b)=>a+b,0)/fv.length:null;
+  }
+  const floorAvgVals=floorAvgs.filter(v=>v!=null);
+  // rows
+  for(let f=1;f<=maxF;f++){
+    const floorSlots = slots.filter(s=>s.f==f&&!s._removed);
+    const floorVals  = floorSlots.map(s=>s[metric]).filter(v=>v!=null&&v>=0);
+    const floorAvg   = floorAvgs[f];
+    const hidden     = hiddenFloors[no]?.has(f);
+
+    if(hidden){
+      h += `<div class="s-row s-row-hidden">
+        <div class="s-rl" onclick="toggleFloor('${no}',${f})" title="Click to expand floor ${f}">F${f} ▶</div>
+        <div class="fl-summary" onclick="toggleFloor('${no}',${f})">
+          <span class="fl-sum-avg" style="${hmOn&&floorAvg!=null&&floorAvgVals.length>1?`background:${hmBg(floorAvg,floorAvgVals)||''};padding:1px 4px;border-radius:2px`:''}">
+            ${fmt(floorAvg,metric)}</span>
+          <span class="fl-sum-ct">${floorVals.length} slot${floorVals.length!==1?'s':''}</span>
+        </div>
+      </div>`;
+      continue;
+    }
+
+    h += `<div class="s-row"><div class="s-rl" onclick="toggleFloor('${no}',${f})" title="Click to hide floor ${f}">F${f}</div>`;
+    // floor avg cell — left side for quick scanning
+    const avgBg = (hmOn && floorAvg!=null && floorAvgVals.length>1) ? hmBg(floorAvg, floorAvgVals) : null;
+    const avgSt = avgBg ? `style="background:${avgBg}"` : '';
+    h += `<div class="${avgCls}" ${avgSt} title="Floor ${f} avg ${metric.toUpperCase()}">${floorAvg!=null?fmt(floorAvg,metric):'—'}</div>`;
+    for(let p=1;p<=maxP;p++){
+      const sl = smap[`${f}-${p}`];
+      const k  = K(no,f,p);
+      if(sl){
+        const v  = sl[metric];
+        const heatVals = hmTray ? (trayV[f]||allV) : allV;
+        const bg = hmBg(v, heatVals);
+        const c  = cohOf(k);
+        const picked = selSlot===k;
+        const warn = evalAlertRules(no, sl);
+        const removedCls = sl._removed ? ' sl-removed' : sl._assigned ? ' sl-assigned' : sl._moved ? ' sl-moved' : '';
+        const warnCls = (warn && !sl._removed) ? ' sl-warn' : '';
+        let cls = `sl${sm}${removedCls}${warnCls}${c&&!sl._removed?' c'+c:''}${picked?' pick':''}`;
+        const st = bg && !sl._removed ? `style="background:${bg}"` : '';
+        const _prod = (sl.product||'').trim();
+        const _pma  = (sl.pma||'').trim();
+        const prodLabel = cleanName(_prod || _pma || '');
+        const prodShort = prodLabel.length>14 ? prodLabel.slice(0,13)+'…' : prodLabel;
+        const slGrp = sl.group || sh.group || ''; const grpLabel = slGrp.length>10?slGrp.slice(0,9)+'…':slGrp;
+        const tipText = [cleanName(sl.product),sl.pma,sh.group].filter(Boolean).join(' · ')+' · '+fmt(v,metric)+(warn?' ⚠ Alert':'');
+
+        if(forAssort){
+          const isSel2 = assortSelSlot&&assortSelSlot.no===no&&assortSelSlot.f==f&&assortSelSlot.p==p;
+          const isSwapSrc = swapSrc&&swapSrc.no===no&&swapSrc.f==f&&swapSrc.p==p;
+          const selCls = isSel2 ? ' sl-sel' : '';
+          const swpCls = isSwapSrc ? ' swap-src' : '';
+          h += `<div class="${cls}${selCls}${swpCls}" ${st}
+            data-slot="${no}:${f}:${p}"
+            draggable="${sl._removed?'false':'true'}"
+            onclick="assortClickSlot('${no}','${f}','${p}')"
+            ondblclick="if(!event.target.closest('.sl-removed'))removeSlot('${no}','${f}','${p}')"
+            ondragstart="asDragStart(event,'${no}','${f}','${p}')"
+            ondragover="asDragOver(event,this)"
+            ondragleave="asDragLeave(this)"
+            ondrop="asDrop(event,'${no}','${f}','${p}')"
+            ondragend="asDragEnd()"
+            title="${tipText}${isSwapSrc?'\n[Swap source selected]':''}">
+            <div class="sv">${sl._removed?'—':fmt(v,metric)}</div>
+            <div class="sp">${sl._removed?'removed':prodShort}</div>
+            ${sl.fc>1&&!sl._removed?`<div class="sf">×${sl.fc}</div>`:''}
+          </div>`;
+        } else {
+          const downFn = cohMode ? `cohSlotDown('${no}','${f}','${p}')` : `clickSlot('${no}','${f}','${p}')`;
+          const overFn = cohMode ? `cohSlotOver('${no}','${f}','${p}')` : '';
+          h += `<div class="${cls}" ${st}
+            onmousedown="${downFn}"
+            ${cohMode?`onmouseover="${overFn}"`:'' }
+            ${!cohMode?`onclick="clickSlot('${no}','${f}','${p}')"`:'' }
+            title="${tipText}">
+            <div class="sv">${fmt(v,metric)}</div>
+            <div class="sp">${prodShort}</div>
+            <div class="sg">${grpLabel}</div>
+            ${sl.fc>1?`<div class="sf">×${sl.fc}</div>`:''}
+            ${sl._ed?'<div class="sd"></div>':''}
+          </div>`;
+        }
+      } else {
+        if(forAssort){
+          h+=`<div class="sl empty${sm}" style="cursor:pointer;"
+            onclick="assortClickEmpty('${no}','${f}','${p}')"
+            ondragover="asDragOver(event,this)" ondragleave="asDragLeave(this)"
+            ondrop="asDrop(event,'${no}','${f}','${p}')"
+            title="Click to add product · F${f}/P${p}">
+            <div style="font-size:16px;color:var(--faint)">+</div>
+          </div>`;
+        } else {
+          h += `<div class="sl empty${sm}"></div>`;
+        }
+      }
+    }
+    // end of floor row
+    h += '</div>';
+  }
+  return h;
+}
+
+// ── RENDER: COMPARE TABLE ────────────────────────────────────────────────────
+function renderCmpTable(){
+  if(!cmpList.length)
+    return '<div class="cmp-hint">Click shelves in the store map to add them to the comparison. Selected shelves turn purple.</div>';
+
+  let h = `<div class="cmp-hint">${cmpList.length} shelf${cmpList.length===1?'':'s'} selected — click more to add, click again to remove.</div>`;
+  h += '<table class="ct"><thead><tr><th></th><th>Shelf</th><th>Group</th><th>Panel</th><th>Slots</th><th>Trays</th>';
+  h += `<th class="${metric==='bpsd'?'hi':''}">Total BPSD</th><th>Avg BPSD</th>`;
+  h += `<th class="${metric==='upsd'?'hi':''}">Total UPSD</th><th>Avg UPSD</th>`;
+  h += '</tr></thead><tbody>';
+
+  let sB=0,sU=0,sN=0,sAB=0,sAU=0;
+  const n = cmpList.length;
+
+  cmpList.forEach(no => {
+    const sh = shelves[no]; if(!sh) return;
+    const tB=tot(no,'bpsd'), tU=tot(no,'upsd');
+    const aB=avg(no,'bpsd'), aU=avg(no,'upsd');
+    const ns=sh.slots.length;
+    sB+=tB; sU+=tU; sN+=ns; sAB+=aB; sAU+=aU;
+    const maxTray = Math.max(...sh.slots.map(s=>s.f));
+    h += `<tr>
+      <td><button class="rm" onclick="rmCmp('${no}')">×</button></td>
+      <td><strong>${no}</strong></td>
+      <td>${sh.group||'—'}</td><td>${sh.panel||'—'}</td><td>${ns}</td><td>${maxTray}</td>
+      <td class="${metric==='bpsd'?'hi':''}">${Math.round(tB).toLocaleString()}</td>
+      <td>${Math.round(aB).toLocaleString()}</td>
+      <td class="${metric==='upsd'?'hi':''}">${tU.toFixed(1)}</td>
+      <td>${aU.toFixed(2)}</td>
+    </tr>`;
+  });
+
+  if(n){
+    h += `<tr class="avg">
+      <td></td><td>Avg (n=${n})</td><td></td><td></td>
+      <td>${Math.round(sN/n)}</td><td>—</td>
+      <td class="${metric==='bpsd'?'hi':''}">${Math.round(sB/n).toLocaleString()}</td>
+      <td>${Math.round(sAB/n).toLocaleString()}</td>
+      <td class="${metric==='upsd'?'hi':''}">${(sU/n).toFixed(1)}</td>
+      <td>${(sAU/n).toFixed(2)}</td>
+    </tr>`;
+  }
+
+  h += '</tbody></table>';
+  return h;
+}
+
+// ── RENDER: COMPARE GRID (side-by-side shelf grids) ──────────────────────────
+function renderCmpGrid(){
+  if(!cmpList.length)
+    return '<div class="cmp-hint">Click shelves in the store map to add them to the comparison. Selected shelves turn purple.</div>';
+
+  let h = `<div class="cmp-hint">${cmpList.length} shelf${cmpList.length===1?'':'s'} selected — click more to add, click again to remove.</div>`;
+  h += '<div class="cmp-grid-wrap">';
+
+  cmpList.forEach(no => {
+    const sh = shelves[no]; if(!sh) return;
+    const tB = tot(no,'bpsd'), tU = tot(no,'upsd'), n = sh.slots.length;
+    const aB = avg(no,'bpsd'), aU = avg(no,'upsd');
+    h += `<div class="cmp-shelf-col">
+      <div class="cmp-shelf-hd">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div class="cmp-shelf-hd-no">Shelf ${no}</div>
+          <button class="rm" onclick="rmCmp('${no}')" title="Remove">×</button>
+        </div>
+        <div class="cmp-shelf-hd-sub">${[sh.fixture,sh.panel,sh.group].filter(Boolean).join(' · ')}</div>
+      </div>
+      <div class="cmp-shelf-body">${renderDetail(no, true)}</div>
+      <div class="cmp-shelf-ft">
+        <div class="fs">
+          <div class="fs-l">Total BPSD</div>
+          <div class="fs-v" style="${metric==='bpsd'?'color:var(--blue)':''}">${Math.round(tB).toLocaleString()}</div>
+        </div>
+        <div class="fs">
+          <div class="fs-l">Avg BPSD</div>
+          <div class="fs-v">${Math.round(aB).toLocaleString()}</div>
+        </div>
+        <div class="fs">
+          <div class="fs-l">Total UPSD</div>
+          <div class="fs-v" style="${metric==='upsd'?'color:var(--blue)':''}">${tU.toFixed(1)}</div>
+        </div>
+        <div class="fs">
+          <div class="fs-l">Avg UPSD</div>
+          <div class="fs-v">${aU.toFixed(2)}</div>
+        </div>
+        <div class="fs">
+          <div class="fs-l">Slots</div>
+          <div class="fs-v">${n}</div>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  h += '</div>';
+  return h;
+}
+
+// ── RENDER: CENTER ───────────────────────────────────────────────────────────
+function renderCenter(){
+  const hd=document.getElementById('cpHead');
+  const bd=document.getElementById('cpBody');
+  const ft=document.getElementById('cpFoot');
+
+  if(cmpMode){
+    hd.style.display='flex';
+    hd.innerHTML=`<div><div class="cp-title">Compare Shelves</div>
+      <div class="cp-sub">Select shelves from the store map — updates live</div></div>
+      <div class="cp-acts">
+        <div class="cmp-view-seg">
+          <button class="${cmpView==='grid'?'on':''}" onclick="setCmpView('grid')">Grid</button>
+          <button class="${cmpView==='table'?'on':''}" onclick="setCmpView('table')">Table</button>
+        </div>
+        <button class="iBtn" onclick="toggleCmp()">✕ Exit Compare</button>
+      </div>`;
+    bd.innerHTML = cmpView==='grid' ? renderCmpGrid() : renderCmpTable();
+    ft.style.display='none';
+    return;
+  }
+
+  if(!activeNo || !shelves[activeNo]){
+    hd.style.display='none';
+    bd.innerHTML=`<div class="empty-st"><p>Click any shelf in the store map<br>to view its slot performance.<br><br>
+      Use <strong>Compare</strong> to select multiple shelves<br>and see their averages side by side.</p></div>`;
+    ft.style.display='none';
+    return;
+  }
+
+  const sh = shelves[activeNo];
+  const tB = tot(activeNo,'bpsd'), tU = tot(activeNo,'upsd'), n = sh.slots.length;
+
+  hd.style.display='flex';
+  hd.innerHTML=`
+    <div>
+      <div class="cp-title">${activeNo}</div>
+      <div class="cp-sub">${sh.fixture||''} · ${sh.panel||''} · ${sh.group||''}</div>
+    </div>
+    <div class="cp-acts">
+      <button class="iBtn ${hmOn?'on':''}" onclick="toggleHm()">Heatmap</button>
+      <button class="iBtn ${hmTray?'on':''}" onclick="hmTray=!hmTray;renderCenter()" title="Per-tray heatmap">Tray</button>
+      <button class="iBtn ${cohMode?'on':''}" id="cohBtn" onclick="toggleCoh()">Cohort</button>
+    </div>`;
+
+  bd.innerHTML = renderDetail(activeNo);
+
+  ft.style.display='flex';
+  ft.innerHTML=`
+    <div class="fs"><div class="fs-l">Total BPSD</div><div class="fs-v">${Math.round(tB).toLocaleString()}</div></div>
+    <div class="fs"><div class="fs-l">Total UPSD</div><div class="fs-v">${tU.toFixed(1)}</div></div>
+    <div class="fs"><div class="fs-l">Avg BPSD / slot</div><div class="fs-v">${Math.round(tB/n).toLocaleString()}</div></div>
+    <div class="fs"><div class="fs-l">Avg UPSD / slot</div><div class="fs-v">${(tU/n).toFixed(2)}</div></div>
+    <div class="fs"><div class="fs-l">Slots</div><div class="fs-v">${n}</div></div>`;
+}
+
+// ── RENDER: RIGHT PANEL ──────────────────────────────────────────────────────
+function openRp(title, content){
+  document.getElementById('rpTitle').textContent = title;
+  document.getElementById('rpBody').innerHTML = content;
+  document.getElementById('rpEl').classList.add('open');
+}
+function closeRp(){
+  document.getElementById('rpEl').classList.remove('open');
+  selSlot = null;
+  const pb=document.getElementById('pmaBtn'); if(pb) pb.classList.remove('on');
+  renderCenter();
+}
+
+function rpSlot(no,f,p){
+  const sl = getSlot(no,f,p); if(!sl) return '';
+  const k = K(no,f,p), c = cohOf(k);
+  let h = '';
+  h+=`<div class="rp-sec"><h4>Position</h4>
+    <div class="rp-r"><span class="rp-l">Shelf / Floor / Pos</span><span class="rp-v">${no} · F${f} · P${p}</span></div>
+    <div class="rp-r"><span class="rp-l">Group</span><span class="rp-v">${sl.group||shelves[no]?.group||'—'}</span></div>
+    <div class="rp-r"><span class="rp-l">Facings</span><span class="rp-v">${sl.fc||1}</span></div>
+    ${evalAlertRules(no,sl)?'<div style="font-size:10px;color:var(--red);padding:4px 0;">⚠ Alert rule triggered</div>':''}
+  </div>`;
+  h+=`<div class="rp-sec"><h4>Performance</h4>
+    <div class="rp-r"><span class="rp-l">BPSD</span><span class="rp-v">${Math.round(sl.bpsd||0).toLocaleString()}</span></div>
+    <div class="rp-r"><span class="rp-l">UPSD</span><span class="rp-v">${(sl.upsd||0).toFixed(2)}</span></div>
+    ${sl._ed?`<div class="rp-r"><span class="rp-l" style="color:var(--amber)">Orig BPSD</span><span class="rp-v">${Math.round(sl._oB||0).toLocaleString()}</span></div>`:''}
+  </div>`;
+  h+=`<div class="rp-sec"><h4>Product</h4>
+    <div class="rp-r"><span class="rp-l">Product</span><span class="rp-v" style="text-align:right;max-width:160px;word-break:break-word">${sl.product||'—'}</span></div>
+    <div class="rp-r"><span class="rp-l">PMA</span><span class="rp-v">${sl.pma||'—'}</span></div>
+  </div>`;
+  h+=`<div class="rp-sec"><h4>Edit</h4>
+    <div class="fld"><label>Product</label><input id="eProd" value="${sl.product||''}"></div>
+    <div class="fld"><label>PMA</label><input id="eP" value="${sl.pma||''}"></div>
+    <div class="fld"><label>BPSD</label><input id="eB" type="number" step="1" value="${(sl.bpsd||0).toFixed(1)}"></div>
+    <div class="fld"><label>UPSD</label><input id="eU" type="number" step="0.01" value="${(sl.upsd||0).toFixed(2)}"></div>
+    <div class="fld"><label>Facings</label><input id="eF" type="number" min="1" max="20" value="${sl.fc||1}"></div>
+    <div class="btn-row">
+      <button class="b-save" onclick="saveSlot('${no}','${f}','${p}')">Save</button>
+      ${sl._ed?`<button class="b-rst" onclick="rstSlot('${no}','${f}','${p}')">Reset</button>`:''}
+    </div>
+  </div>`;
+  h+=`<div class="rp-sec"><h4>Cohort</h4>
+    <div class="ca">
+      ${['A','B','C'].map(cx=>{
+        const on=c===cx;
+        return `<button class="${on?cx:''}" onclick="toggleCohSlot('${no}','${f}','${p}','${cx}')">
+          ${cx==='A'?'● Green':cx==='B'?'● Red':'● Amber'}${on?' ✓':''}
+        </button>`;
+      }).join('')}
+    </div>
+  </div>`;
+  return h;
+}
+
+function rpCohort(no){
+  const sh = shelves[no]; if(!sh) return '';
+  let h='<div class="rp-sec"><h4>Click slots on the grid to assign cohorts · cycles A → B → C → none</h4></div>';
+  const colors={A:'#15803d',B:'#b91c1c',C:'#b45309'};
+  const bgs={A:'#f0fdf4',B:'#fff1f2',C:'#fffbeb'};
+  ['A','B','C'].forEach(c=>{
+    const keys=[...cohs[c]].filter(k=>k.startsWith(no+':'));
+    const sls=keys.map(k=>{const[,f,p]=k.split(':');return getSlot(no,f,p);}).filter(Boolean);
+    const tB=sls.reduce((s,x)=>s+(x.bpsd||0),0);
+    const tU=sls.reduce((s,x)=>s+(x.upsd||0),0);
+    h+=`<div class="coh-row" style="border-color:${colors[c]}30;background:${bgs[c]};">
+      <div class="coh-dot" style="background:${colors[c]}"></div>
+      <span class="coh-nm" style="color:${colors[c]}">${c==='A'?'Green':c==='B'?'Red':'Amber'}</span>
+      <span class="coh-ct">${keys.length} slots</span>
+      <span class="coh-mv" style="color:${colors[c]}">${metric==='bpsd'?Math.round(tB).toLocaleString():tU.toFixed(1)}</span>
+    </div>`;
+    if(sls.length){
+      h+=`<div class="coh-list">${sls.map(s=>`F${s.f}/P${s.p} · ${s.pma||'—'} · ${fmt(s[metric],metric)}`).join('<br>')}</div>`;
+    }
+  });
+  const total=['A','B','C'].reduce((s,c)=>s+[...cohs[c]].filter(k=>k.startsWith(no+':')).length,0);
+  if(!total) h+='<p style="font-size:11px;color:var(--faint);margin-top:6px">No cohorts assigned yet.</p>';
+  h+=`<button onclick="clearCohs('${no}')" style="width:100%;margin-top:10px;padding:6px;
+    background:#fff1f2;color:var(--red);border:1px solid #fecaca;border-radius:3px;
+    font-size:11px;font-weight:600;cursor:pointer;">Clear all cohorts</button>`;
+  return h;
+}
+
+// ── INTERACTIONS ─────────────────────────────────────────────────────────────
+function setCmpView(v){ cmpView=v; renderCenter(); }
+function setMetric(m){
+  metric=m;
+  document.getElementById('bBtn').classList.toggle('on',m==='bpsd');
+  document.getElementById('uBtn').classList.toggle('on',m==='upsd');
+  renderAll();
+}
+function toggleHm(){
+  hmOn=!hmOn;
+  document.getElementById('hmBtn').classList.toggle('on',hmOn);
+  if(document.getElementById('cohBtn')) document.getElementById('cohBtn').parentNode.querySelectorAll('button')[0].classList.toggle('on',hmOn);
+  renderCenter();
+  if(appMode==='assort') renderAssortView();
+}
+function toggleCmp(){
+  cmpMode=!cmpMode;
+  document.getElementById('cmpBtn').classList.toggle('on',cmpMode);
+  if(cmpMode && activeNo && !cmpList.includes(activeNo)) cmpList.push(activeNo);
+  if(!cmpMode){ cmpList=[]; }
+  cohMode=false; selSlot=null;
+  closeRp();
+  renderAll();
+}
+function cs(no){           // clickShelf
+  if(!shelves[no]) return;
+  if(cmpMode){
+    const i=cmpList.indexOf(no);
+    if(i>-1) cmpList.splice(i,1); else cmpList.push(no);
+  } else {
+    activeNo=no; cohMode=false; selSlot=null;
+    closeRp();
+  }
+  renderAll();
+}
+function rmCmp(no){ cmpList=cmpList.filter(x=>x!==no); renderAll(); }
+
+function clickSlot(no,f,p){
+  const k=K(no,f,p);
+  if(cohMode){
+    const c=cohOf(k);
+    cohs.A.delete(k); cohs.B.delete(k); cohs.C.delete(k);
+    if(!c) cohs.A.add(k);
+    else if(c==='A') cohs.B.add(k);
+    else if(c==='B') cohs.C.add(k);
+    renderCenter();
+    if(document.getElementById('rpEl').classList.contains('open'))
+      openRp(`Cohort — ${no}`, rpCohort(no));
+  } else {
+    selSlot=k;
+    openRp(`${no} · F${f} / P${p}`, rpSlot(no,f,p));
+    renderCenter();
+  }
+}
+function toggleCoh(){
+  cohMode=!cohMode;
+  if(cohMode){ selSlot=null; openRp(`Cohort — ${activeNo}`, rpCohort(activeNo)); }
+  else closeRp();
+  renderCenter();
+}
+function toggleCohSlot(no,f,p,c){
+  const k=K(no,f,p);
+  if(cohs[c].has(k)){ cohs[c].delete(k); }
+  else { cohs.A.delete(k); cohs.B.delete(k); cohs.C.delete(k); cohs[c].add(k); }
+  renderCenter();
+  openRp(`${no} · F${f} / P${p}`, rpSlot(no,f,p));
+}
+function clearCohs(no){
+  ['A','B','C'].forEach(c=>[...cohs[c]].forEach(k=>{ if(k.startsWith(no+':')) cohs[c].delete(k); }));
+  renderCenter();
+  openRp(`Cohort — ${no}`, rpCohort(no));
+}
+function saveSlot(no,f,p){
+  const sl=getSlot(no,f,p); if(!sl) return;
+  if(!sl._ed){ sl._oB=sl.bpsd; sl._oU=sl.upsd; sl._oP=sl.pma; sl._oProd=sl.product; }
+  const pv=document.getElementById('eP')?.value;
+  const prodv=document.getElementById('eProd')?.value;
+  const bv=parseFloat(document.getElementById('eB')?.value);
+  const uv=parseFloat(document.getElementById('eU')?.value);
+  const fv=parseInt(document.getElementById('eF')?.value)||1;
+  if(pv!==undefined) sl.pma=pv; if(prodv!==undefined) sl.product=prodv;
+  if(!isNaN(bv)) sl.bpsd=bv; if(!isNaN(uv)) sl.upsd=uv;
+  sl.fc=fv; sl._ed=true;
+  renderAll(); openRp(`${no} · F${f} / P${p}`, rpSlot(no,f,p));
+}
+function rstSlot(no,f,p){
+  const sl=getSlot(no,f,p); if(!sl||!sl._ed) return;
+  sl.bpsd=sl._oB; sl.upsd=sl._oU; sl.pma=sl._oP; sl.product=sl._oProd; sl._ed=false;
+  delete sl._oB; delete sl._oU; delete sl._oP; delete sl._oProd;
+  renderAll(); openRp(`${no} · F${f} / P${p}`, rpSlot(no,f,p));
+}
+
+// ── UPLOAD ───────────────────────────────────────────────────────────────────
+function upload(e){
+  const file=e.target.files[0]; if(!file) return;
+  e.target.value='';
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{raw:false,defval:''});
+      if(!rows.length){alert('No data found.');return;}
+      const H=Object.keys(rows[0]);
+      // case-insensitive substring match
+      const fc=kws=>H.find(h=>kws.some(k=>h.toLowerCase().includes(k.toLowerCase())))||null;
+      const C={
+        store:   fc(['Store','ร้าน','สาขา']),
+        fixture: fc(['อุปกรณ์','Fixture','fixture']),
+        panel:   fc(['ลำดับอุปกรณ์','Panel','panel']),
+        shelf:   fc(['Shelf No','Shelf','shelf','ชั้นวาง','เชลฟ์']),
+        floor:   fc(['ชั้น','Floor','floor','Tray','tray','Row','row']),
+        pos:     fc(['ลำดับในชั้น','Position','Pos','pos','Col','column']),
+        fc:      fc(['เฟสที่มี','Facing','facing','fc']),
+        group:   fc(['กลุ่มสินค้า','กลุ่ม','Group','group']),
+        pma:     fc(['PMA','pma']),
+        product: fc(['Product','product','ชื่อสินค้า']),
+        bpsd:    fc(['BPSD','bpsd']),
+        upsd:    fc(['UPSD','upsd']),
+        uPF:     fc(['ยอดขายชิ้นต่อเฟส','UnitPerFacing','unit per']),
+      };
+      // Warn if critical columns are missing
+      const missing=[];
+      if(!C.shelf)  missing.push('Shelf (Shelf No / ชั้นวาง)');
+      if(!C.floor)  missing.push('Floor (ชั้น / Floor / Tray)');
+      if(!C.pos)    missing.push('Position (ลำดับในชั้น / Pos / Col)');
+      if(missing.length){
+        // Check if this looks like a Library file (has PMA / Code / BPSD but no shelf structure)
+        const looksLikeLibrary = (C.bpsd||fc(['BPSD'])) && (fc(['PMA','pma'])||fc(['Code','code']));
+        if(looksLikeLibrary && confirm(
+          `ไฟล์นี้ดูเหมือนเป็นไฟล์ Library\n(มีคอลัมน์: ${H.slice(0,8).join(', ')}...)\n\nต้องการโหลดเป็น Library สำหรับระบบ Suggestion แทนใช่มั้ย?`
+        )){
+          const n=processLibraryRows(rows);
+          renderAssortRp();
+          loadEnd(); invalidateInStoreCache();
+          alert(`Library loaded: ${n} products`);
+          return;
+        }
+        alert(`⚠️ ไม่พบคอลัมน์สำคัญ:\n• ${missing.join('\n• ')}\n\nHeaders ที่มีในไฟล์:\n${H.slice(0,30).join(', ')}`);
+        return;
+      }
+      const bad=new Set(['','na','n/a','null','#n/a','#value!']);
+      const pf=v=>{const s=String(v||'').replace(/,/g,'').trim();
+        return bad.has(s.toLowerCase())||!s?null:parseFloat(s);};
+      const ns={}; let ok=0,sk=0;
+      rows.forEach(row=>{
+        const no=String(row[C.shelf]||'').trim();
+        const f=parseInt(row[C.floor]), p=parseInt(row[C.pos]);
+        if(!no||isNaN(f)||isNaN(p)){sk++;return;}
+        if(!ns[no]) ns[no]={store:row[C.store]||'',fixture:row[C.fixture]||'',
+          panel:row[C.panel]||'',group:row[C.group]||'',slots:[]};
+        let upsd=pf(row[C.upsd]);
+        if(upsd==null&&C.uPF) upsd=pf(row[C.uPF]);
+        ns[no].slots.push({f,p,fc:parseInt(row[C.fc])||1,
+          pma:row[C.pma]||'',product:row[C.product]||'',
+          group:row[C.group]||ns[no].group||'',
+          bpsd:pf(row[C.bpsd]),upsd});
+        ok++;
+      });
+      Object.assign(shelves,ns); invalidateInStoreCache();
+      const nos=Object.keys(ns);
+      const lbl=Object.values(ns)[0]?.store||nos[0]||'';
+      if(lbl) document.getElementById('storeNm').textContent=lbl;
+      if(activeNo&&!shelves[activeNo]&&nos.length) activeNo=nos[0];
+      cmpList=cmpList.filter(x=>shelves[x]);
+      buildDummyPeriods();
+      renderAll(); loadEnd();
+      if(appMode==='timeseries'){ renderTsToolbar(); renderTsMap(); renderTsBody(); }
+      alert(`Loaded: ${nos.join(', ')} · ${ok} slots${sk?` (${sk} skipped)`:''}`)
+    }catch(err){ loadEnd(); showError('Upload failed: '+err.message); alert('Parse error: '+err.message); }
+  };
+  r.readAsArrayBuffer(file);
+}
+
+
+
+
+// ── PMA / EQUIPMENT PANEL ────────────────────────────────────────────────────
+function selectGroupShelves(nos){
+  const inList = nos.filter(n=>cmpList.includes(n));
+  if(inList.length===nos.length){
+    cmpList = cmpList.filter(n=>!nos.includes(n));
+  } else {
+    nos.forEach(n=>{ if(shelves[n]&&!cmpList.includes(n)) cmpList.push(n); });
+  }
+  if(!cmpMode && cmpList.length){ cmpMode=true; document.getElementById('cmpBtn').classList.add('on'); }
+  if(!cmpList.length && cmpMode){ cmpMode=false; document.getElementById('cmpBtn').classList.remove('on'); }
+  renderAll();          // updates map highlighting + center compare view
+  openPmaPanel();       // re-render panel to reflect new selection state
+}
+
+function pmaSelState(nos){
+  // 'all' | 'part' | 'none'
+  const inList = nos.filter(n=>cmpList.includes(n));
+  if(inList.length===nos.length && nos.length>0) return 'all';
+  if(inList.length>0) return 'part';
+  return 'none';
+}
+
+// ── ALERT RULES PANEL ────────────────────────────────────────────────────────
+function getUniqueVals(dimension){
+  const vals = new Set();
+  Object.entries(shelves).forEach(([no,sh])=>{
+    if(dimension==='fixture'){ if(sh.fixture) vals.add(sh.fixture); }
+    else if(dimension==='group'){ (sh.slots||[]).forEach(s=>{ const g=s.group||sh.group; if(g) vals.add(g); }); }
+    else if(dimension==='pma'){  (sh.slots||[]).forEach(s=>{ if(s.pma) vals.add(s.pma); }); }
+  });
+  return [...vals].sort();
+}
+
+function openAlertsPanel(){
+  document.getElementById('alertsBtn').classList.add('on');
+  renderAlertsPanel();
+}
+
+function renderAlertsPanel(){
+  const triggered = Object.values(shelves).reduce((tot,[,sh])=>
+    tot+(sh?.slots||[]).filter(s=>evalAlertRules(null,s)).length, 0);
+  // update badge
+  const badge = document.getElementById('alertCount');
+  if(badge){ const n=alertRules.length; badge.className='rule-count'; badge.textContent=n>0?n:''; badge.style.display=n?'':'none'; }
+
+  let h = `<div style="font-size:10px;color:var(--sub);margin-bottom:10px;line-height:1.5;">
+    Define conditions to flag slots. Rules are evaluated in order — first match wins.<br>
+    <strong style="color:var(--red)">${triggered} slot${triggered!==1?'s':''} currently flagged.</strong>
+  </div>`;
+
+  // Existing rules
+  alertRules.forEach((r,i)=>{
+    const dimLabel = r.dimension==='all'?'All slots':`${r.dimension==='group'?'Group':r.dimension==='pma'?'PMA':'Equipment'}: ${r.value}`;
+    const cond = `${r.metric.toUpperCase()} ${r.op} ${r.threshold}`;
+    h+=`<div class="rule-card">
+      <div class="rule-card-top">
+        <div style="flex:1">
+          <div class="rule-card-body">⚠ ${dimLabel}</div>
+          <div class="rule-card-dim">${cond} → flag red</div>
+        </div>
+        <button class="rule-del" onclick="deleteRule(${r.id})" title="Delete rule">×</button>
+      </div>
+    </div>`;
+  });
+
+  // Add rule form
+  h+=`<div class="rule-add-form">
+    <div style="font-size:10px;font-weight:600;color:var(--blue);margin-bottom:8px;">+ Add Rule</div>
+    <select id="rDim" onchange="updateRuleValueDropdown()" style="margin-bottom:6px;">
+      <option value="all">All slots</option>
+      <option value="group">Product Group</option>
+      <option value="pma">PMA</option>
+      <option value="fixture">Equipment Type</option>
+    </select>
+    <div id="rValWrap" style="display:none;margin-bottom:6px;">
+      <select id="rVal"></select>
+    </div>
+    <div class="rule-row">
+      <select id="rMetric">
+        <option value="upsd">UPSD</option>
+        <option value="bpsd">BPSD</option>
+      </select>
+      <select id="rOp">
+        <option value="<">&lt;</option>
+        <option value="<=">&le;</option>
+        <option value=">">&gt;</option>
+        <option value=">=">&ge;</option>
+      </select>
+      <input id="rThresh" type="number" step="0.01" placeholder="e.g. 0.3" style="width:70px;flex:none;">
+    </div>
+    <button class="b-add-rule" onclick="addRule()">Add Rule</button>
+  </div>`;
+
+  openRp('Alert Rules', h);
+  // run the dropdown init after render
+  setTimeout(updateRuleValueDropdown, 0);
+}
+
+function updateRuleValueDropdown(){
+  const dim = document.getElementById('rDim')?.value;
+  const wrap = document.getElementById('rValWrap');
+  const sel  = document.getElementById('rVal');
+  if(!wrap||!sel) return;
+  if(dim==='all'){ wrap.style.display='none'; return; }
+  wrap.style.display='';
+  const vals = getUniqueVals(dim);
+  sel.innerHTML = vals.map(v=>`<option value="${v.replace(/"/g,'&quot;')}">${v}</option>`).join('');
+}
+
+function addRule(){
+  const dim    = document.getElementById('rDim')?.value    || 'all';
+  const val    = document.getElementById('rVal')?.value    || '';
+  const metric = document.getElementById('rMetric')?.value || 'upsd';
+  const op     = document.getElementById('rOp')?.value     || '<';
+  const thresh = parseFloat(document.getElementById('rThresh')?.value);
+  if(isNaN(thresh)){ alert('Enter a threshold number.'); return; }
+  alertRules.push({id:_ruleId++, dimension:dim, value:val, metric, op, threshold:thresh});
+  renderAll();
+  renderAlertsPanel();
+}
+
+function deleteRule(id){
+  alertRules = alertRules.filter(r=>r.id!==id);
+  renderAll();
+  renderAlertsPanel();
+}
+
+function buildAssortPmaHtml(){
+  // PMA browser for assort mode — clicking adds/removes shelves from assortList
+  const idx={};
+  Object.entries(shelves).forEach(([no,sh])=>{
+    (sh.slots||[]).forEach(s=>{
+      const grp=s.group||sh.group||'—', pma=s.pma||'—', key=grp+'|||'+pma;
+      if(!idx[key]) idx[key]={grp,pma,nos:{},slots:[]};
+      idx[key].nos[no]=(idx[key].nos[no]||0)+1;
+      idx[key].slots.push(s);
+    });
+  });
+  const byGrp={};
+  Object.values(idx).forEach(({grp,pma,nos,slots})=>{
+    if(!byGrp[grp]) byGrp[grp]=[];
+    const n=slots.length, nosArr=Object.keys(nos);
+    const aB=slots.reduce((s,x)=>s+(x.bpsd||0),0)/n;
+    const aU=slots.reduce((s,x)=>s+(x.upsd||0),0)/n;
+    byGrp[grp].push({pma,nos:nosArr,slotCt:n,aB,aU});
+  });
+  const pmaNum=pma=>{const m=pma.match(/^(\d+)/);return m?parseInt(m[1]):999999;};
+  Object.values(byGrp).forEach(a=>a.sort((x,y)=>pmaNum(x.pma)-pmaNum(y.pma)));
+  const selState=nos=>{
+    const inList=nos.filter(n=>assortList.includes(n));
+    if(inList.length===nos.length&&nos.length>0) return 'all';
+    if(inList.length>0) return 'part';
+    return 'none';
+  };
+  let h=`<div style="margin-bottom:8px;">
+    <input placeholder="Search PMA…" oninput="pmaFilter=this.value;schedRp()"
+      value="${pmaFilter||''}"
+      style="width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:3px;font-size:11px;box-sizing:border-box;">
+  </div>`;
+  const pfLow=(pmaFilter||'').toLowerCase();
+  Object.entries(byGrp).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([grp,pmas])=>{
+    const vis=pfLow?pmas.filter(x=>x.pma.toLowerCase().includes(pfLow)||grp.toLowerCase().includes(pfLow)):pmas;
+    if(!vis.length) return;
+    h+=`<div class="rp-sec"><h4>${grp}</h4>`;
+    vis.forEach(({pma,nos,slotCt,aB,aU})=>{
+      const v=metric==='bpsd'?aB:aU;
+      const sel=selState(nos);
+      const nosData=JSON.stringify(nos);
+      h+=`<div class="grp-row${sel==='all'?' sel':sel==='part'?' part':''}"
+            data-nos='${nosData}' onclick="assortSelectPmaShelves(JSON.parse(this.dataset.nos))">
+        <div class="grp-row-top">
+          <span class="grp-name" title="${pma}">${pma}</span>
+          ${sel==='all'?'<span class="grp-check">✓</span>':sel==='part'?'<span class="grp-check" style="color:var(--purple)">⬤</span>':''}
+          <span class="grp-val">${fmt(v,metric)}</span>
+        </div>
+        <div class="grp-meta">
+          <span class="grp-sub">${slotCt} slot${slotCt>1?'s':''}</span>
+          <span class="grp-sub">·</span>
+          ${nos.map(n=>`<span class="pma-badge">${n}</span>`).join('')}
+        </div>
+      </div>`;
+    });
+    h+='</div>';
+  });
+  return h||'<p style="font-size:11px;color:var(--faint);margin-top:8px">No data loaded yet.</p>';
+}
+
+function assortSelectPmaShelves(nos){
+  const inList=nos.filter(n=>assortList.includes(n));
+  if(inList.length===nos.length){
+    assortList=assortList.filter(n=>!nos.includes(n));
+  } else {
+    nos.forEach(n=>{ if(shelves[n]&&!assortList.includes(n)) assortList.push(n); });
+  }
+  assortNo=assortList[assortList.length-1]||null;
+  renderAssortMap(); renderAssortView(); renderAssortRp();
+}
+
+function buildPmaTabHtml(){
+  const idx={};
+  Object.entries(shelves).forEach(([no,sh])=>{
+    (sh.slots||[]).forEach(s=>{
+      const grp = s.group || sh.group || '—';   // slot-level group
+      const pma = s.pma||'—';
+      const key = grp+'|||'+pma;
+      if(!idx[key]) idx[key]={grp,pma,nos:{},slots:[]};
+      idx[key].nos[no]=(idx[key].nos[no]||0)+1;
+      idx[key].slots.push(s);
+    });
+  });
+  const byGrp={};
+  Object.values(idx).forEach(({grp,pma,nos,slots})=>{
+    if(!byGrp[grp]) byGrp[grp]=[];
+    const n=slots.length, nosArr=Object.keys(nos);
+    const aB=slots.reduce((s,x)=>s+(x.bpsd||0),0)/n;
+    const aU=slots.reduce((s,x)=>s+(x.upsd||0),0)/n;
+    byGrp[grp].push({pma,nos:nosArr,slotCt:n,aB,aU});
+  });
+  const mk=metric==='bpsd'?'aB':'aU';
+  const pmaNum = pma => { const m=pma.match(/^(\d+)/); return m?parseInt(m[1]):999999; };
+  Object.values(byGrp).forEach(a=>a.sort((x,y)=>pmaNum(x.pma)-pmaNum(y.pma)));
+
+  if(!Object.keys(byGrp).length)
+    return '<p style="font-size:11px;color:var(--faint);margin-top:8px">No data loaded yet.</p>';
+
+  const pfLow=(pmaFilter||'').toLowerCase();
+  let h=`<div style="margin-bottom:8px;">
+    <input placeholder="Search PMA…" value="${pmaFilter||''}"
+      oninput="pmaFilter=this.value;openPmaPanel()"
+      style="width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:3px;font-size:11px;box-sizing:border-box;">
+  </div>`;
+  Object.entries(byGrp).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([grp,pmas])=>{
+    const vis=pfLow?pmas.filter(x=>x.pma.toLowerCase().includes(pfLow)||grp.toLowerCase().includes(pfLow)):pmas;
+    if(!vis.length) return;
+    h+=`<div class="rp-sec"><h4>${grp}</h4>`;
+    vis.forEach(({pma,nos,slotCt,aB,aU})=>{
+      const v=metric==='bpsd'?aB:aU;
+      const sel=pmaSelState(nos);
+      const nosData=JSON.stringify(nos);
+      h+=`<div class="grp-row${sel==='all'?' sel':sel==='part'?' part':''}"
+            data-nos='${nosData}' onclick="selectGroupShelves(JSON.parse(this.dataset.nos))">
+        <div class="grp-row-top">
+          <span class="grp-name" title="${pma}">${pma}</span>
+          ${sel==='all'?'<span class="grp-check">✓ All selected</span>':sel==='part'?'<span class="grp-check" style="color:var(--purple)">⬤ Partial</span>':''}
+          <span class="grp-val">${fmt(v,metric)}</span>
+        </div>
+        <div class="grp-meta">
+          <span class="grp-sub">${slotCt} slot${slotCt>1?'s':''}</span>
+          <span class="grp-sub">·</span>
+          ${nos.map(n=>`<span class="pma-badge" onclick="event.stopPropagation();cs('${n}');closeRp();">${n}</span>`).join('')}
+        </div>
+      </div>`;
+    });
+    h+='</div>';
+  });
+  return h;
+}
+
+function buildEquipTabHtml(){
+  const byFix={};
+  Object.entries(shelves).forEach(([no,sh])=>{
+    const fix=sh.fixture||'—';
+    if(!byFix[fix]) byFix[fix]={nos:[],slots:[]};
+    byFix[fix].nos.push(no);
+    byFix[fix].slots.push(...(sh.slots||[]));
+  });
+
+  if(!Object.keys(byFix).length)
+    return '<p style="font-size:11px;color:var(--faint);margin-top:8px">No data loaded yet.</p>';
+
+  const efLow=(pmaFilter||'').toLowerCase();
+  let h=`<div style="margin-bottom:8px;">
+    <input placeholder="Search equipment…" value="${pmaFilter||''}"
+      oninput="pmaFilter=this.value;openPmaPanel()"
+      style="width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:3px;font-size:11px;box-sizing:border-box;">
+  </div>`;
+  Object.entries(byFix).sort((a,b)=>a[0].localeCompare(b[0])).filter(([fix])=>!efLow||fix.toLowerCase().includes(efLow)).forEach(([fix,{nos,slots}])=>{
+    const n=slots.length;
+    const aB=slots.reduce((s,x)=>s+(x.bpsd||0),0)/n;
+    const aU=slots.reduce((s,x)=>s+(x.upsd||0),0)/n;
+    const v=metric==='bpsd'?aB:aU;
+    const sel=pmaSelState(nos);
+    const nosData=JSON.stringify(nos);
+    h+=`<div class="grp-row${sel==='all'?' sel':sel==='part'?' part':''}"
+          data-nos='${nosData}' onclick="selectGroupShelves(JSON.parse(this.dataset.nos))">
+      <div class="grp-row-top">
+        <span class="grp-name">${fix}</span>
+        ${sel==='all'?'<span class="grp-check">✓ All selected</span>':sel==='part'?'<span class="grp-check" style="color:var(--purple)">⬤ Partial</span>':''}
+        <span class="grp-val">${fmt(v,metric)}</span>
+      </div>
+      <div class="grp-meta">
+        <span class="grp-sub">${nos.length} shelf${nos.length>1?'ves':''} · ${n} slots</span>
+        <span class="grp-sub">·</span>
+        ${nos.map(n=>`<span class="pma-badge" onclick="event.stopPropagation();cs('${n}');closeRp();">${n}</span>`).join('')}
+      </div>
+    </div>`;
+  });
+  return h;
+}
+
+function setPmaTab(t){
+  pmaTab=t;
+  openPmaPanel();
+}
+
+function openPmaPanel(){
+  document.getElementById('pmaBtn').classList.add('on');
+  const tabs=`<div class="panel-tabs">
+    <button class="panel-tab${pmaTab==='pma'?' on':''}" onclick="setPmaTab('pma')">PMA</button>
+    <button class="panel-tab${pmaTab==='equip'?' on':''}" onclick="setPmaTab('equip')">Equipment</button>
+  </div>`;
+  const body=pmaTab==='pma' ? buildPmaTabHtml() : buildEquipTabHtml();
+  openRp('PMA & Equipment', tabs+body);
+}
+
+// ── MODE SWITCHING ───────────────────────────────────────────────────────────
+function setMode(m){
+  appMode = m;
+  document.getElementById('tabAnalyse').classList.toggle('on', m==='analyse');
+  document.getElementById('tabAssort').classList.toggle('on', m==='assort');
+  document.getElementById('tabTs').classList.toggle('on', m==='timeseries');
+  document.getElementById('analyseLayout').style.display  = m==='analyse'    ? 'flex' : 'none';
+  document.getElementById('assortLayout').style.display   = m==='assort'     ? 'flex' : 'none';
+  document.getElementById('tsLayout').style.display       = m==='timeseries' ? 'flex' : 'none';
+  document.getElementById('libUploadLbl').style.display   = m==='assort'     ? '' : 'none';
+  if(m==='assort'){ renderAssortMap(); renderAssortView(); renderAssortRp(); }
+  if(m==='timeseries'){ renderTsMap(); renderTsToolbar(); renderTsBody(); }
+}
+
+function setAssortTab(t){
+  assortTab = t;
+  if(t==='library'){ _libDirty=true; } // force fresh rebuild when switching to library
+  document.getElementById('artLib').classList.toggle('on', t==='library');
+  document.getElementById('artPma')?.classList.toggle('on', t==='pma');
+  document.getElementById('artRemoved')?.classList.toggle('on', t==='removed');
+  document.getElementById('artPlan').classList.toggle('on', t==='plan');
+  // sync icon buttons
+  document.querySelectorAll('.rp-icon-btn').forEach(b=>b.classList.remove('active'));
+  const iconMap={library:0,pma:1,removed:2,plan:3};
+  const icons=document.querySelectorAll('.rp-icon-btn');
+  if(icons[iconMap[t]]) icons[iconMap[t]].classList.add('active');
+  renderAssortRp();
+}
+
+// ── ASSORT SHELF SELECTION ────────────────────────────────────────────────────
+function assortCs(no){
+  if(!shelves[no]) return;
+  const i = assortList.indexOf(no);
+  if(i > -1) assortList.splice(i,1);
+  else {
+    if(assortList.length >= 4){
+      showError('Max 4 shelves open at once — close one first');
+      return;
+    }
+    assortList.push(no);
+  }
+  assortNo = assortList[assortList.length-1] || null;
+  renderAssortMap();
+  renderAssortView();
+  renderAssortRp();
+}
+
+// ── RENDER: BEFORE STATE (read-only) ────────────────────────────────────────
+function renderDetailBefore(no){
+  const sh = shelves[no]; if(!sh) return '';
+  const slots = sh.slots;
+  const maxF = Math.max(...slots.map(s=>s.f));
+  const maxP = Math.max(...slots.map(s=>s.p));
+  const smap = {}; slots.forEach(s=>{ smap[`${s.f}-${s.p}`]=s; });
+
+  // Build ALL before-state data first (needed for heatmap value range)
+  const allBefore = {};
+  for(let f=1;f<=maxF;f++){
+    allBefore[f]=[];
+    for(let p=1;p<=maxP;p++){
+      const sl=smap[`${f}-${p}`];
+      const k=K(no,f,p);
+      const ch=slotChanges[k];
+      if(ch){
+        const wasEmpty=!ch.oldProduct&&!ch.oldPma;
+        allBefore[f].push({f,p,product:ch.oldProduct||'',pma:ch.oldPma||'',bpsd:ch.oldBpsd||0,upsd:ch.oldUpsd||0,_wasEmpty:wasEmpty,_changed:true});
+      } else if(sl){
+        allBefore[f].push({...sl,_wasEmpty:false,_changed:false});
+      } else {
+        allBefore[f].push(null);
+      }
+    }
+  }
+  // All active before-values for global heatmap normalization
+  const allBeforeVals=[];
+  Object.values(allBefore).forEach(row=>row.forEach(bs=>{
+    if(bs&&!bs._wasEmpty&&bs[metric]!=null&&bs[metric]>=0) allBeforeVals.push(bs[metric]);
+  }));
+
+  let h='';
+  h+=`<div class="hdr-row"><div class="hdr-corner"></div>`;
+  h+=`<div class="fl-avg-hdr" title="Floor average">Avg</div>`;
+  for(let p=1;p<=maxP;p++) h+=`<div class="hdr-cell">P${p}</div>`;
+  h+='</div>';
+
+  for(let f=1;f<=maxF;f++){
+    const rowBefore=allBefore[f];
+    const activeSlots=rowBefore.filter(s=>s&&!s._wasEmpty&&(s.pma||s.product));
+    const floorValsF=activeSlots.map(s=>s[metric]).filter(v=>v!=null&&v>=0);
+    const floorAvg=floorValsF.length?floorValsF.reduce((a,b)=>a+b,0)/floorValsF.length:null;
+    const heatVals=hmTray?floorValsF:allBeforeVals; // respect heatmap tray mode
+
+    h+=`<div class="s-row"><div class="s-rl">F${f}</div>`;
+    h+=`<div class="fl-avg-cell">${floorAvg!=null?fmt(floorAvg,metric):'—'}</div>`;
+    for(let p=1;p<=maxP;p++){
+      const bs=rowBefore[p-1];
+      if(bs&&!bs._wasEmpty&&(bs.pma||bs.product)){
+        const v=bs[metric];
+        const bg=hmBg(v, heatVals);
+        const prodLabel=cleanName(bs.product||bs.pma||'');
+        const prodShort=prodLabel.length>12?prodLabel.slice(0,11)+'…':prodLabel;
+        let st='';
+        if(bs._changed){
+          // show heatmap color + dashed amber border to mark changed slot
+          st=bg?`style="background:${bg};border:2px dashed #f59e0b;"`:`style="border:2px dashed #f59e0b;"`;
+        } else {
+          st=bg?`style="background:${bg}"`:'';
+        }
+        h+=`<div class="sl"${st} title="${prodLabel} · ${fmt(v,metric)}${bs._changed?' (changed)':''}">
+          <div class="sv">${fmt(v,metric)}</div>
+          <div class="sp">${prodShort}</div>
+        </div>`;
+      } else {
+        h+=`<div class="sl empty"></div>`;
+      }
+    }
+    h+='</div>';
+  }
+  return h;
+}
+
+// ── PER-SHELF BODY HTML BUILDER ──────────────────────────────────────────────
+function buildShelfFooterHtml(no){
+  const hasChanges=Object.keys(slotChanges).some(k=>k.startsWith(no+':'));
+  const aB=totAfter(no,'bpsd'),  aU=totAfter(no,'upsd'),  aN=slotsAfter(no);
+  const bB=totBefore(no,'bpsd'), bU=totBefore(no,'upsd'), bN=slotsBefore(no);
+  const dB=aB-bB, dU=aU-bU;
+  const dBstr=(dB>=0?'+':'')+Math.round(dB).toLocaleString();
+  const dUstr=(dU>=0?'+':'')+dU.toFixed(1);
+  const pos='color:#16a34a;font-weight:600;', neg='color:#b91c1c;font-weight:600;';
+  if(!hasChanges){
+    return `<div class="assort-col-ft" data-shelf-ft="${no}">
+      <div class="fs"><div class="fs-l">Total BPSD</div><div class="fs-v" style="${metric==='bpsd'?'color:var(--blue)':''}">${Math.round(aB).toLocaleString()}</div></div>
+      <div class="fs"><div class="fs-l">Avg BPSD</div><div class="fs-v">${aN?Math.round(aB/aN).toLocaleString():'—'}</div></div>
+      <div class="fs"><div class="fs-l">Total UPSD</div><div class="fs-v" style="${metric==='upsd'?'color:var(--blue)':''}">${aU.toFixed(1)}</div></div>
+      <div class="fs"><div class="fs-l">Slots</div><div class="fs-v">${aN}</div></div>
+    </div>`;
+  }
+  // before vs after with delta
+  return `<div class="assort-col-ft" data-shelf-ft="${no}" style="flex-direction:column;gap:0;padding:0;">
+    <div style="display:flex;border-bottom:1px solid var(--border);">
+      <div style="flex:1;padding:6px 10px;background:#f9fafb;border-right:1px solid var(--border);">
+        <div style="font-size:8px;font-weight:700;color:var(--sub);text-transform:uppercase;margin-bottom:4px;">Before</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <div class="fs"><div class="fs-l">BPSD</div><div class="fs-v">${Math.round(bB).toLocaleString()}</div></div>
+          <div class="fs"><div class="fs-l">Avg</div><div class="fs-v">${bN?Math.round(bB/bN).toLocaleString():'—'}</div></div>
+          <div class="fs"><div class="fs-l">UPSD</div><div class="fs-v">${bU.toFixed(1)}</div></div>
+          <div class="fs"><div class="fs-l">Slots</div><div class="fs-v">${bN}</div></div>
+        </div>
+      </div>
+      <div style="flex:1;padding:6px 10px;background:var(--blue-lt);">
+        <div style="font-size:8px;font-weight:700;color:var(--blue);text-transform:uppercase;margin-bottom:4px;">After</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <div class="fs"><div class="fs-l">BPSD</div><div class="fs-v" style="color:var(--blue)">${Math.round(aB).toLocaleString()}</div></div>
+          <div class="fs"><div class="fs-l">Avg</div><div class="fs-v">${aN?Math.round(aB/aN).toLocaleString():'—'}</div></div>
+          <div class="fs"><div class="fs-l">UPSD</div><div class="fs-v">${aU.toFixed(1)}</div></div>
+          <div class="fs"><div class="fs-l">Slots</div><div class="fs-v">${aN}</div></div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:5px 10px;display:flex;gap:16px;background:#fff;border-top:1px solid var(--border);">
+      <span style="font-size:9px;font-weight:600;color:var(--faint);">Δ</span>
+      <span style="font-size:11px;${dB>=0?pos:neg}">${dBstr} BPSD</span>
+      <span style="font-size:11px;${dU>=0?pos:neg}">${dUstr} UPSD</span>
+      <span style="font-size:11px;color:var(--sub)">${aN-bN>=0?'+':''}${aN-bN} slots</span>
+    </div>
+  </div>`;
+}
+
+function buildShelfColHtml(no){
+  const sh=shelves[no]; if(!sh) return '';
+  const tB=tot(no,'bpsd'), tU=tot(no,'upsd'), n=sh.slots.filter(s=>!s._removed).length;
+  const shelfChanges=Object.keys(slotChanges).filter(k=>k.startsWith(no+':')).length;
+  const colBody=shelfChanges
+    ? `<div class="ba-wrap">
+        <div class="ba-col">
+          <div class="ba-hd before">▷ Before (${shelfChanges} change${shelfChanges>1?'s':''})</div>
+          <div class="ba-grid">${renderDetailBefore(no)}</div>
+        </div>
+        <div class="ba-col">
+          <div class="ba-hd after">★ After</div>
+          <div class="ba-grid">${renderDetail(no, false, true)}</div>
+        </div>
+      </div>`
+    : renderDetail(no, false, true);
+  return `<div class="assort-col${shelfChanges?' wide':''}" data-shelf-col="${no}">
+    <div class="assort-col-hd">
+      <div>
+        <div class="assort-col-hd-no">Shelf ${no}</div>
+        <div class="assort-col-hd-sub">${[sh.fixture,sh.panel,sh.group].filter(Boolean).join(' · ')}</div>
+      </div>
+      <div style="display:flex;gap:5px;align-items:center;">
+        <button class="iBtn" onclick="resetShelfNo('${no}')" title="Reset shelf ${no}">↺</button>
+        <button class="rm" onclick="closeAssortShelf('${no}')">×</button>
+      </div>
+    </div>
+    <div class="assort-col-body" style="${shelfChanges?'padding:0;':''}">
+      ${colBody}
+    </div>
+    ${buildShelfFooterHtml(no)}
+  </div>`;
+}
+
+// ── SINGLE-SLOT DOM UPDATE ───────────────────────────────────────────────────
+function updateSlotCell(no,f,p){
+  // Find the existing cell by data-slot attribute
+  const el=document.querySelector(`[data-slot="${no}:${f}:${p}"]`);
+  if(!el){ patchShelfCol(no); return; } // fallback if not found
+  const sl=getSlot(no,f,p);
+  const sh=shelves[no]; if(!sh) return;
+  const allV=(sh.slots||[]).map(s=>s[metric]).filter(x=>x!=null&&x>=0);
+  const v=sl?sl[metric]:null;
+  const bg=hmOn&&v!=null?hmBg(v,allV):null;
+  const warn=sl?evalAlertRules(no,sl):false;
+  const removedCls=sl?sl._removed?' sl-removed':sl._assigned?' sl-assigned':sl._moved?' sl-moved':'':'';
+  const warnCls=(warn&&sl&&!sl._removed)?' sl-warn':'';
+  const isSel=assortSelSlot?.no===no&&assortSelSlot?.f==f&&assortSelSlot?.p==p;
+  const isSwap=swapSrc?.no===no&&swapSrc?.f==f&&swapSrc?.p==p;
+  const _prod=(sl?.product||'').trim();
+  const _pma=(sl?.pma||'').trim();
+  const prodLabel=cleanName(_prod||_pma||'');
+  const prodShort=prodLabel.length>14?prodLabel.slice(0,13)+'…':prodLabel;
+  el.className=`sl${removedCls}${warnCls}${isSel?' sl-sel':''}${isSwap?' swap-src':''}`;
+  el.style.background=bg&&!sl?._removed?bg:'';
+  el.querySelector('.sv').textContent=sl?._removed?'—':fmt(v,metric);
+  el.querySelector('.sp').textContent=sl?._removed?'removed':prodShort;
+  const sfEl=el.querySelector('.sf');
+  if(sl?.fc>1&&!sl?._removed){
+    if(sfEl) sfEl.textContent='×'+sl.fc;
+    else { const d=document.createElement('div'); d.className='sf'; d.textContent='×'+sl.fc; el.appendChild(d); }
+  } else if(sfEl) sfEl.remove();
+  // update floor avg cell for this floor
+  updateFloorAvg(no,f);
+  // update footer totals
+  updateShelfFooter(no);
+}
+
+function updateFloorAvg(no,f){
+  const sh=shelves[no]; if(!sh) return;
+  const fSlots=sh.slots.filter(s=>s.f==f&&!s._removed);
+  const vals=fSlots.map(s=>s[metric]).filter(v=>v!=null&&v>=0);
+  const avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  // find the avg cell: it's in the same .s-row as the slot
+  const slotEl=document.querySelector(`[data-slot="${no}:${f}:1"]`);
+  if(!slotEl) return;
+  const row=slotEl.closest('.s-row'); if(!row) return;
+  const avgEl=row.querySelector('.fl-avg-cell');
+  if(avgEl) avgEl.textContent=avg!=null?fmt(avg,metric):'—';
+}
+
+function updateShelfFooter(no){
+  const ft=document.querySelector(`[data-shelf-ft="${no}"]`); if(!ft) return;
+  // replace footer html entirely — handles both simple and before/after layouts
+  const tmp=document.createElement('div');
+  tmp.innerHTML=buildShelfFooterHtml(no);
+  const newFt=tmp.firstElementChild;
+  if(newFt) ft.parentNode.replaceChild(newFt, ft);
+}
+
+// Update only a single shelf column in the DOM — used after slot-level changes
+function patchShelfCol(no){
+  const wrap=document.getElementById('assortMultiWrap'); if(!wrap) return;
+  const existing=wrap.querySelector(`[data-shelf-col="${no}"]`);
+  const html=buildShelfColHtml(no);
+  if(existing){
+    const tmp=document.createElement('div');
+    tmp.innerHTML=html;
+    const newEl=tmp.firstElementChild;
+    if(newEl) wrap.replaceChild(newEl, existing);
+  } else {
+    renderAssortView(); // fallback: full rebuild if column not found
+  }
+}
+
+function renderAssortView(){
+  const wrap = document.getElementById('assortMultiWrap');
+  if(!wrap) return;
+  try {
+  const hint = document.getElementById('assortHint');
+  if(!assortList.length){
+    wrap.innerHTML = `<div class="assort-empty-state">
+      <div style="font-size:22px;opacity:.3">▦</div>
+      <p>Click shelves on the store map to open them.<br>Multiple shelves can be open at once.</p>
+    </div>`;
+    if(hint) hint.style.display='';
+    document.getElementById('assortSwapBar').style.display='none';
+    swapSrc=null;
+    return;
+  }
+  if(hint) hint.style.display='none';
+  wrap.innerHTML = assortList.map(no=>buildShelfColHtml(no)).join('');
+  wrap.classList.toggle('single-shelf', assortList.length === 1);
+
+  // swap bar
+  const sb = document.getElementById('assortSwapBar');
+  if(swapSrc){
+    const sl=getSlot(swapSrc.no,swapSrc.f,swapSrc.p);
+    document.getElementById('swapSrcLabel').textContent=`F${swapSrc.f}/P${swapSrc.p} · ${cleanName(sl?.product||sl?.pma||'?')}`;
+    sb.style.display='flex';
+  } else {
+    sb.style.display='none';
+  }
+  } catch(e){
+    console.error('renderAssortView:',e);
+    wrap.innerHTML=`<div class="assort-empty-state" style="color:var(--red)">⚠ Render error — ${e.message}<br><small>Click a shelf to reload</small></div>`;
+  }
+}
+function openAssortRpTab(t){
+  // expand panel and switch to tab
+  const el=document.getElementById('assortRpEl');
+  el.classList.remove('collapsed');
+  el.querySelector('.rp-expand-row').style.display='flex';
+  setAssortTab(t);
+}
+function toggleAssortRp(){
+  const el=document.getElementById('assortRpEl');
+  const collapsed=el.classList.toggle('collapsed');
+  const row=el.querySelector('.rp-expand-row');
+  if(row) row.style.display=collapsed?'none':'flex';
+  const btn=el.querySelector('button[onclick="toggleAssortRp()"]');
+  if(btn) btn.textContent=collapsed?'':'›';
+}
+function closeAssortShelf(no){
+  assortList = assortList.filter(n=>n!==no);
+  if(assortNo===no) assortNo = assortList[assortList.length-1]||null;
+  swapSrc=null;
+  renderAssortMap(); renderAssortView(); renderAssortRp();
+}
+
+function resetShelfNo(no){
+  if(!no) return;
+  Object.keys(slotChanges).filter(k=>k.startsWith(no+':')).forEach(k=>{
+    const[,f,p]=k.split(':'); undoSlot(no,f,p);
+  });
+  if(swapSrc?.no===no) swapSrc=null;
+  renderAssortView(); renderAssortRp();
+}
+
+function renderAssortRp(){
+  const el = document.getElementById('assortRpBody'); if(!el) return;
+  // update removed badge
+  const removedCount = Object.values(slotChanges).filter(c=>c.status==='removed'||c.status==='replaced').length;
+  const badge = document.getElementById('removedBadge');
+  if(badge) badge.textContent = removedCount>0 ? `(${removedCount})` : '';
+  
+  let selBanner='';
+  if(assortSelSlot && assortTab==='library'){
+    const {no,f,p}=assortSelSlot;
+    selBanner=`<div class="sel-slot-banner">📍 Shelf ${no} · F${f}/P${p} selected — click a product below to assign</div>`;
+  }
+  if(assortTab==='library') el.innerHTML = selBanner+buildLibraryHtml();
+  else if(assortTab==='pma')     el.innerHTML = buildAssortPmaHtml();
+  else if(assortTab==='removed') el.innerHTML = buildRemovedHtml();
+  else el.innerHTML = buildActionPlanHtml();
+}
+
+function buildRemovedHtml(){
+  const removed=Object.values(slotChanges).filter(c=>c.status==='removed');
+  if(!removed.length) return '<div class="lib-empty">No products removed yet.<br><br>Drag slots to the 🗑 bin below the shelf grid.</div>';
+
+  const hasLib = library.length > 0;
+  let h=`<div style="font-size:10px;color:var(--sub);margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span>${removed.length} product${removed.length>1?'s':''} removed${hasLib?' · click 💡 for suggestions':''}</span>
+    ${hasLib?`<label style="margin-left:auto;font-size:10px;color:var(--sub);display:flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;">
+      <input type="checkbox" ${libIncludeZero?'checked':''} onchange="libIncludeZero=this.checked;renderAssortRp()">
+      Include zero-BPSD
+    </label>`:''}
+  </div>`;
+  if(!hasLib){
+    h+=`<div class="sugg-lib-hint">⊕ Upload a Library file to enable product suggestions</div>`;
+  }
+
+  removed.forEach(c=>{
+    const k = K(c.shelf, c.floor, c.pos);
+    const suggs = buildSuggestionsForChange(c);
+    const isOpen = sugg_expanded.has(k);
+
+    // ── Removed product card ──
+    h+=`<div class="removed-card" draggable="true"
+          ondragstart="removedDragStart(event,'${c.shelf}','${c.floor}','${c.pos}')">
+      <button class="removed-card-undo" onclick="undoSlot('${c.shelf}','${c.floor}','${c.pos}')" title="Undo removal">↩</button>
+      <div class="removed-card-name">${c.oldProduct||c.oldPma||'—'}</div>
+      <div class="removed-card-meta">${c.oldPma||''} · BPSD ${Math.round(c.oldBpsd)} · UPSD ${c.oldUpsd!=null?Number(c.oldUpsd).toFixed(2):'—'}</div>
+      <div class="removed-card-pos">Was: Shelf ${c.shelf} F${c.floor}/P${c.pos}</div>
+    </div>`;
+
+    // ── Suggestion section (only when library has data) ──
+    if(hasLib){
+      if(!suggs.length){
+        h+=`<div class="sugg-wrap">
+          <div class="sugg-hd empty">💡 No suggestions (library has no matching products)</div>
+        </div>`;
+      } else {
+        h+=`<div class="sugg-wrap">
+          <div class="sugg-hd" onclick="toggleSugg('${k}')">
+            <span>💡 ${suggs.length} suggested replacement${suggs.length>1?'s':''}</span>
+            <span>${isOpen?'▲':'▼'}</span>
+          </div>`;
+        if(isOpen){
+          const curStoreNo = getCurrentStoreNo();
+          const showAll    = sugg_showAll.has(k);
+          const displayList = showAll ? suggs : suggs.slice(0, 6);
+          h+=`<div class="sugg-body">`;
+          displayList.forEach(item=>{
+            const tagCls   = item._reason==='pma' ? 'pma' : 'grp';
+            const tagLabel = item._reason==='pma' ? 'Same Sub-Cat' : 'Same Cat';
+            const safeName = item.name.replace(/'/g,"\\'");
+            // Category › Sub-Category line
+            const catLine = (item.category||item.subCategory)
+              ? `<div class="sugg-cat">${item.category||'—'} <b>›</b> ${item.subCategory||'—'}</div>`
+              : `<div class="sugg-cat">${item.pma||'—'}</div>`;
+            // BPSD table
+            const storeTbl = buildStoreBpsdTable(item, curStoreNo);
+            h+=`<div class="sugg-item" style="flex-direction:column;align-items:stretch;"
+                  draggable="true"
+                  ondragstart="suggDragStart(event,'${c.shelf}','${c.floor}','${c.pos}',${item._libIdx})"
+                  title="Drag to a shelf slot to assign">
+              <div class="sugg-item-top">
+                <div class="sugg-name" title="${item.name}" style="flex:1;">${item.name}</div>
+                <div class="sugg-item-actions">
+                  <span class="sugg-tag ${tagCls}">${tagLabel}</span>
+                  <button class="sugg-add"
+                    onclick="assignSuggestion('${c.shelf}','${c.floor}','${c.pos}',${item._libIdx})"
+                    title="Assign '${safeName}' to Shelf ${c.shelf} F${c.floor}/P${c.pos}">
+                    + Assign
+                  </button>
+                </div>
+              </div>
+              ${catLine}
+              ${storeTbl}
+            </div>`;
+          });
+          if(suggs.length > 6){
+            const remaining = suggs.length - 6;
+            h += showAll
+              ? `<div class="sugg-none" style="cursor:pointer;color:var(--blue);"
+                   onclick="toggleSuggAll('${k}')">▲ Show less</div>`
+              : `<div class="sugg-none" style="cursor:pointer;color:var(--blue);"
+                   onclick="toggleSuggAll('${k}')">▼ Show ${remaining} more suggestions</div>`;
+          }
+          h+=`</div>`;
+        }
+        h+=`</div>`;
+      }
+    }
+  });
+  return h;
+}
+
+// ── COHORT DRAG (analyse mode) ────────────────────────────────────────────────
+function cohSlotDown(no,f,p){
+  slotCohDrag = true;
+  _paintCoh(no,f,p);
+}
+function cohSlotOver(no,f,p){
+  if(slotCohDrag) _paintCoh(no,f,p);
+}
+function _paintCoh(no,f,p){
+  const k=K(no,f,p);
+  cohs.A.delete(k); cohs.B.delete(k); cohs.C.delete(k);
+  if(cohPaint!=='clr') cohs[cohPaint].add(k);
+  renderCenter();
+}
+document.addEventListener('mouseup',()=>{ slotCohDrag=false; });
+
+// ── ASSORT DRAG & DROP ────────────────────────────────────────────────────────
+function assortClickSlot(no,f,p){
+  assortNo=no;
+  const sl=getSlot(no,f,p);
+  if(!sl||sl._removed){ assortSelSlot=null; renderAssortView(); renderAssortRp(); return; }
+  if(swapSrc){
+    if(swapSrc.no===no&&swapSrc.f==f&&swapSrc.p==p){ swapSrc=null; }
+    else { swapSlots(swapSrc.no,swapSrc.f,swapSrc.p,no,f,p); swapSrc=null; }
+    renderAssortView(); renderAssortRp(); return;
+  }
+  // toggle selection — if same slot clicked again, deselect
+  const alreadySel = assortSelSlot&&assortSelSlot.no===no&&assortSelSlot.f==f&&assortSelSlot.p==p;
+  assortSelSlot = alreadySel ? null : {no,f,p};
+  // auto-switch right panel to show slot detail
+  if(assortSelSlot) showSlotDetail(no,f,p);
+  renderAssortView();
+  if(!assortSelSlot) renderAssortRp();
+}
+
+function showSlotDetail(no,f,p){
+  const sl=getSlot(no,f,p); if(!sl) return;
+  const el=document.getElementById('assortRpBody'); if(!el) return;
+  const name=cleanName(sl.product||sl.pma||'—');
+  const pma=sl.pma||'—';
+  const bpsd=sl.bpsd!=null?fmt(sl.bpsd,'bpsd'):'—';
+  const upsd=sl.upsd!=null?fmt(sl.upsd,'upsd'):'—';
+  const grp=sl.group||shelves[no]?.group||'—';
+  el.innerHTML=`
+    <div class="rp-sec" style="border:none;padding:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h4 style="font-size:12px;font-weight:700;">Shelf ${no} · F${p}/P${f}</h4>
+        <button onclick="assortSelSlot=null;renderAssortView();renderAssortRp()"
+          style="font-size:11px;border:none;background:none;color:var(--faint);cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:6px;line-height:1.4;">${name}</div>
+      <div style="font-size:10px;color:var(--sub);margin-bottom:12px;">${pma} · ${grp}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+        <div style="background:var(--blue-lt);border:1px solid var(--blue-bd);border-radius:4px;padding:8px;text-align:center;">
+          <div style="font-size:9px;color:var(--sub);margin-bottom:2px;">BPSD</div>
+          <div style="font-size:18px;font-weight:700;color:var(--blue);">${bpsd}</div>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px;padding:8px;text-align:center;">
+          <div style="font-size:9px;color:var(--sub);margin-bottom:2px;">UPSD</div>
+          <div style="font-size:18px;font-weight:700;color:var(--green);">${upsd}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button onclick="removeSlot('${no}','${f}','${p}');assortSelSlot=null;"
+          style="flex:1;padding:7px;font-size:11px;border:1px solid #fca5a5;border-radius:4px;
+          background:#fff1f2;color:#b91c1c;cursor:pointer;font-weight:500;">
+          Remove
+        </button>
+        <button onclick="assortSelSlot={no:'${no}',f:'${f}',p:'${p}'};setAssortTab('library');renderAssortRp();"
+          style="flex:1;padding:7px;font-size:11px;border:1px solid var(--blue-bd);border-radius:4px;
+          background:var(--blue-lt);color:var(--blue);cursor:pointer;font-weight:500;">
+          Replace
+        </button>
+      </div>
+    </div>`;
+}
+
+function toggleSwapMode(){
+  if(swapSrc){ swapSrc=null; }
+  else if(assortSelSlot){ swapSrc={...assortSelSlot}; assortSelSlot=null; }
+  else { swapSrc=null; }
+  renderAssortView(); renderAssortRp();
+}
+
+function cancelSwap(){ swapSrc=null; renderAssortView(); }
+
+function swapSlots(aNo,aF,aP,bNo,bF,bP){
+  const slA=getSlot(aNo,aF,aP), slB=getSlot(bNo,bF,bP);
+  if(!slA||!slB) return;
+  recordChange(aNo,aF,aP,'moved',slA,{product:slB.product,pma:slB.pma,bpsd:slB.bpsd,upsd:slB.upsd});
+  recordChange(bNo,bF,bP,'moved',slB,{product:slA.product,pma:slA.pma,bpsd:slA.bpsd,upsd:slA.upsd});
+  const tmp={product:slA.product,pma:slA.pma,bpsd:slA.bpsd,upsd:slA.upsd};
+  slA.product=slB.product; slA.pma=slB.pma; slA.bpsd=slB.bpsd; slA.upsd=slB.upsd;
+  slB.product=tmp.product; slB.pma=tmp.pma; slB.bpsd=tmp.bpsd; slB.upsd=tmp.upsd;
+  slA._moved=true; slB._moved=true; slA._removed=false; slB._removed=false;
+}
+
+function resetShelf(){
+  // legacy single-shelf reset — now use resetShelfNo(no) per column
+  if(!assortNo) return;
+  resetShelfNo(assortNo);
+}
+
+function assortClickEmpty(no,f,p){
+  swapSrc=null; assortSelSlot=null;
+  const el=document.getElementById('assortRpBody'); if(!el) return;
+  el.innerHTML=`<div class="rp-sec"><h4>Add product — F${f}/P${p}</h4>
+    <div class="fld"><label>Product name</label><input id="npName" placeholder="e.g. Protein Milk"></div>
+    <div class="fld"><label>PMA</label><input id="npPma" placeholder="e.g. UHT Milk"></div>
+    <div class="fld"><label>BPSD (estimate)</label><input id="npBpsd" type="number" step="1" placeholder="0"></div>
+    <div class="fld"><label>UPSD (estimate)</label><input id="npUpsd" type="number" step="0.01" placeholder="0"></div>
+    <div class="fld"><label>Facings</label><input id="npFc" type="number" min="1" value="1"></div>
+    <div class="btn-row">
+      <button class="b-save" onclick="addNewProduct('${no}','${f}','${p}')">Add</button>
+      <button class="b-rst" onclick="renderAssortRp()">Cancel</button>
+    </div>
+  </div>`;
+}
+
+function addNewProduct(no,f,p){
+  const product=document.getElementById('npName')?.value.trim()||'';
+  const pma=document.getElementById('npPma')?.value.trim()||'';
+  const bpsd=parseFloat(document.getElementById('npBpsd')?.value)||0;
+  const upsd=parseFloat(document.getElementById('npUpsd')?.value)||0;
+  const fc=parseInt(document.getElementById('npFc')?.value)||1;
+  if(!product&&!pma){alert('Enter a product name or PMA.');return;}
+  const newData={product,pma,bpsd,upsd};
+  recordChange(no,f,p,'assigned',{product:'',pma:'',bpsd:0,upsd:0},newData);
+  shelves[no].slots.push({f:parseInt(f),p:parseInt(p),fc,product,pma,bpsd,upsd,
+    group:shelves[no]?.group||'',_assigned:true});
+  renderAssortView(); renderAssortRp();
+}
+function asDragStart(e,no,f,p){
+  const sl=getSlot(no,f,p); if(!sl||sl._removed){e.preventDefault();return;}
+  dragPayload={type:'slot',no,f,p};
+  e.dataTransfer.setData('application/json',JSON.stringify(dragPayload));
+  e.dataTransfer.effectAllowed='move';
+  setTimeout(()=>{ const el=e.target; if(el) el.classList.add('sl-dragging'); },0);
+}
+function asDragOver(e,el){
+  e.preventDefault();
+  e.dataTransfer.dropEffect = (dragPayload?.type==='lib') ? 'copy' : 'move';
+  el.classList.add('sl-drop-target');
+}
+function asDragLeave(el){ el.classList.remove('sl-drop-target'); }
+function asDragEnd(){
+  dragPayload=null;
+  document.querySelectorAll('.sl-dragging,.sl-drop-target').forEach(el=>{
+    el.classList.remove('sl-dragging','sl-drop-target');
+  });
+  document.getElementById('binZone')?.classList.remove('drag-over');
+}
+function binDragOver(e){
+  e.preventDefault(); e.dataTransfer.dropEffect='move';
+  document.getElementById('binZone').classList.add('drag-over');
+}
+function binDragLeave(){
+  document.getElementById('binZone')?.classList.remove('drag-over');
+}
+function binDrop(e){
+  e.preventDefault();
+  document.getElementById('binZone')?.classList.remove('drag-over');
+  const p = dragPayload || _payloadFromTransfer(e);
+  if(!p || p.type!=='slot') return;
+  dragPayload=null;
+  removeSlot(p.no,p.f,p.p);
+  setAssortTab('removed');
+}
+function _payloadFromTransfer(e){
+  try{ return JSON.parse(e.dataTransfer.getData('application/json')); }catch{ return null; }
+}
+function asDrop(e,toNo,toF,toP){
+  e.preventDefault();
+  asDragLeave(e.currentTarget);
+  const p = dragPayload || _payloadFromTransfer(e);
+  dragPayload=null;
+  if(!p) return;
+  if(p.type==='slot'){
+    const {no:fNo,f:fF,p:fP}=p;
+    if(fNo===toNo&&fF==toF&&fP==toP) return;
+    moveSlotProduct(fNo,fF,fP,toNo,toF,toP);
+  } else if(p.type==='lib'){
+    assignLibProduct(p.idx,toNo,toF,toP);
+  } else if(p.type==='restore'){
+    const ch=slotChanges[K(p.no,p.f,p.p)];
+    if(ch){ undoSlot(p.no,p.f,p.p); }
+  }
+  renderAssortView();
+  renderAssortRp();
+}
+
+// ── SLOT CHANGE TRACKING ──────────────────────────────────────────────────────
+function recordChange(no,f,p,status,oldSl,newData){ invalidateInStoreCache(); markLibDirty();
+  const k=K(no,f,p);
+  if(!slotChanges[k]){
+    // first change on this slot — capture original state
+    slotChanges[k]={
+      shelf:no, floor:f, pos:p, status,
+      oldProduct:oldSl?.product||'', oldPma:oldSl?.pma||'',
+      oldGroup:shelves[no]?.group||'', oldBpsd:oldSl?.bpsd||0, oldUpsd:oldSl?.upsd||0,
+      newProduct:newData?.product||'', newPma:newData?.pma||'',
+      newBpsd:newData?.bpsd||0, newUpsd:newData?.upsd||0
+    };
+  } else {
+    const existing = slotChanges[k];
+    // If slot was previously removed and is now being filled → treat as 'replaced'
+    // Keep the original oldProduct so plan shows "was X, now Y"
+    if(existing.status==='removed' && status==='assigned'){
+      existing.status='replaced';
+    } else {
+      existing.status=status;
+    }
+    if(newData){
+      existing.newProduct=newData.product||'';
+      existing.newPma=newData.pma||'';
+      existing.newBpsd=newData.bpsd||0;
+      existing.newUpsd=newData.upsd||0;
+    }
+  }
+}
+
+function removeSlot(no,f,p){
+  const sl=getSlot(no,f,p); if(!sl) return;
+  const k=K(no,f,p);
+  const ch=slotChanges[k];
+  // If this slot was moved/assigned into an originally-empty position, just delete it
+  const wasOriginallyEmpty = ch && (ch.status==='moved'||ch.status==='assigned') && !ch.oldProduct && !ch.oldPma;
+  if(wasOriginallyEmpty){
+    shelves[no].slots=shelves[no].slots.filter(s=>!(s.f==parseInt(f)&&s.p==parseInt(p)));
+    delete slotChanges[k];
+    renderAssortView(); renderAssortRp(); return;
+  }
+  recordChange(no,f,p,'removed',sl,null);
+  sl._removed=true;
+  // Auto-open suggestion panel for the newly removed slot
+  sugg_expanded.add(k);
+  // Switch to Removed tab so user sees suggestions immediately
+  setAssortTab('removed');
+  renderAssortView(); renderAssortRp();
+}
+function undoSlot(no,f,p){
+  const k=K(no,f,p); const sl=getSlot(no,f,p); if(!sl) return;
+  const ch=slotChanges[k];
+  if(ch){
+    sl.product=ch.oldProduct; sl.pma=ch.oldPma; sl.bpsd=ch.oldBpsd; sl.upsd=ch.oldUpsd;
+    sl._removed=false; sl._assigned=false; sl._moved=false;
+    delete slotChanges[k];
+  }
+  renderAssortView(); renderAssortRp();
+}
+function moveSlotProduct(fNo,fF,fP,tNo,tF,tP){
+  const src=getSlot(fNo,fF,fP); if(!src||src._removed) return;
+  const tgt=getSlot(tNo,tF,tP);
+  if(tgt && !tgt._removed){
+    // AUTO-SWAP: exchange product data between the two filled slots
+    recordChange(fNo,fF,fP,'moved',src,{product:tgt.product,pma:tgt.pma,bpsd:tgt.bpsd,upsd:tgt.upsd});
+    recordChange(tNo,tF,tP,'moved',tgt,{product:src.product,pma:src.pma,bpsd:src.bpsd,upsd:src.upsd});
+    const tmp={product:src.product,pma:src.pma,bpsd:src.bpsd,upsd:src.upsd};
+    src.product=tgt.product; src.pma=tgt.pma; src.bpsd=tgt.bpsd; src.upsd=tgt.upsd;
+    tgt.product=tmp.product; tgt.pma=tmp.pma; tgt.bpsd=tmp.bpsd; tgt.upsd=tmp.upsd;
+    src._moved=true; tgt._moved=true; src._removed=false; tgt._removed=false;
+  } else {
+    // MOVE to empty slot
+    recordChange(fNo,fF,fP,'removed',src,null);
+    recordChange(tNo,tF,tP,'moved',{product:'',pma:'',bpsd:0,upsd:0},{product:src.product,pma:src.pma,bpsd:src.bpsd,upsd:src.upsd});
+    if(tgt){
+      tgt.product=src.product; tgt.pma=src.pma; tgt.bpsd=src.bpsd; tgt.upsd=src.upsd;
+      tgt._assigned=false; tgt._moved=true; tgt._removed=false;
+    } else {
+      shelves[tNo].slots.push({f:parseInt(tF),p:parseInt(tP),fc:1,
+        product:src.product,pma:src.pma,bpsd:src.bpsd,upsd:src.upsd,_moved:true});
+    }
+    src._removed=true;
+  }
+  // update only the two affected slot cells
+  requestAnimationFrame(()=>{
+    try{
+      updateSlotCell(fNo,fF,fP);
+      updateSlotCell(tNo,tF,tP);
+    } catch(e){ patchShelfCol(fNo); if(tNo!==fNo) patchShelfCol(tNo); }
+  });
+}
+function assignLibProduct(idx,toNo,toF,toP){
+  const item=library[idx]; if(!item) return;
+  const tgt=getSlot(toNo,toF,toP);
+  recordChange(toNo,toF,toP,'assigned',tgt||{product:'',pma:'',bpsd:0,upsd:0},{
+    product:item.name,pma:item.pma,bpsd:item.bpsd,upsd:item.upsd});
+  if(tgt){
+    tgt.product=item.name; tgt.pma=item.pma; tgt.bpsd=item.bpsd; tgt.upsd=item.upsd;
+    tgt._assigned=true; tgt._removed=false; tgt._moved=false;
+  } else {
+    const sh=shelves[toNo]; if(!sh) return;
+    sh.slots.push({f:parseInt(toF),p:parseInt(toP),fc:1,
+      product:item.name,pma:item.pma,bpsd:item.bpsd,upsd:item.upsd,
+      group:sh.group||'',_assigned:true});
+  }
+  invalidateInStoreCache(); markLibDirty();
+  requestAnimationFrame(()=>{
+    try{ updateSlotCell(toNo,toF,toP); } catch(e){ patchShelfCol(toNo); }
+    schedRp();
+  });
+}
+
+// ── LIBRARY ───────────────────────────────────────────────────────────────────
+function buildLibraryHtml(){
+  const grps=[...new Set(library.map(x=>x.group).filter(Boolean))].sort();
+  // build set of products already in any open assort shelf
+  let filtered=library.filter(x=>{
+    const txt=(x.name+x.pma+x.group).toLowerCase();
+    const matchText=!libFilter||txt.includes(libFilter.toLowerCase());
+    const matchGrp=!libGrpFilter||x.group===libGrpFilter;
+    const notInStore=!isInStore(x.name||'');
+    return matchText&&matchGrp&&notInStore;
+  });
+  // sort
+  if(libSort==='bpsd') filtered=[...filtered].sort((a,b)=>(b.bpsd||0)-(a.bpsd||0));
+  else if(libSort==='upsd') filtered=[...filtered].sort((a,b)=>(b.upsd||0)-(a.upsd||0));
+  else filtered=[...filtered].sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  let h=`<div class="lib-bar">
+    <input placeholder="Search…" oninput="libFilter=this.value;libPage=1;schedRp()" value="${libFilter}" style="flex:1;">
+    <select onchange="libGrpFilter=this.value;libPage=1;renderAssortRp()">
+      <option value="">All groups</option>
+      ${grps.map(g=>`<option value="${g}"${libGrpFilter===g?' selected':''}>${g}</option>`).join('')}
+    </select>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+    <span style="font-size:10px;color:var(--faint);">Sort:</span>
+    ${['bpsd','upsd','name'].map(s=>`<button onclick="libSort='${s}';libPage=1;renderAssortRp()"
+      style="font-size:10px;padding:2px 7px;border:1px solid var(--border);border-radius:3px;cursor:pointer;
+      background:${libSort===s?'var(--blue)':'var(--w)'};color:${libSort===s?'#fff':'var(--sub)'};">${s.toUpperCase()}</button>`).join('')}
+
+  </div>
+  <div class="lib-count">${filtered.length} product${filtered.length!==1?'s':''}</div>`;
+  if(!library.length) return '<div class="lib-empty">Upload a product library using the ⊕ Library button.</div>';
+  if(!filtered.length) return h+'<div class="lib-empty">No matches.</div>';
+  const PAGE=25;
+  const total=filtered.length;
+  const showing=Math.min(libPage*PAGE, total);
+  filtered.slice(0,showing).forEach((item,i)=>{
+    const realIdx=library.indexOf(item);
+    h+=`<div class="lib-item" draggable="true"
+          ondragstart="libDragStart(event,${realIdx})"
+          onclick="libItemClick(${realIdx})">
+      <div class="lib-item-name" title="${item.name}">${item.name}</div>
+      <div class="lib-item-sub">${item.pma||'—'} · ${item.group||'—'}</div>
+      <div class="lib-item-vals">
+        <span class="lib-val" style="color:var(--blue)">BPSD ${Math.round(item.bpsd||0)}</span>
+        <span class="lib-val" style="color:var(--green)">UPSD ${(item.upsd||0).toFixed(2)}</span>
+      </div>
+    </div>`;
+  });
+  if(showing < total){
+    h+=`<div style="text-align:center;padding:10px 0;">
+      <button onclick="libPage++;renderAssortRp()"
+        style="font-size:11px;padding:5px 16px;border:1px solid var(--border);
+        border-radius:4px;background:var(--w);color:var(--sub);cursor:pointer;">
+        Show more (${total-showing} remaining)
+      </button>
+    </div>`;
+  }
+  return h;
+}
+function libDragStart(e,idx){
+  dragPayload={type:'lib',idx};
+  e.dataTransfer.setData('application/json',JSON.stringify(dragPayload));
+  e.dataTransfer.effectAllowed='all';
+}
+function libItemClick(idx){
+  if(assortSelSlot){
+    const {no,f,p}=assortSelSlot;
+    assignLibProduct(idx,no,f,p);
+    assortSelSlot=null;
+    renderAssortView();
+    renderAssortRp();
+  }
+}
+function removedDragStart(e,no,f,p){
+  // drag a removed product card back as if it were a library item (restore)
+  const ch=slotChanges[K(no,f,p)];
+  if(!ch) return;
+  dragPayload={type:'restore',no,f,p};
+  e.dataTransfer.setData('application/json',JSON.stringify(dragPayload));
+  e.dataTransfer.effectAllowed='move';
+}
+
+// ── ACTION PLAN ───────────────────────────────────────────────────────────────
+function buildActionPlanHtml(){
+  const changes=Object.values(slotChanges);
+  if(!changes.length) return '<div class="lib-empty">No changes yet.</div>';
+  const removed  = changes.filter(c=>c.status==='removed').length;
+  const assigned = changes.filter(c=>c.status==='assigned').length;
+  const replaced = changes.filter(c=>c.status==='replaced').length;
+  const moved    = changes.filter(c=>c.status==='moved').length;
+  const dBpsd=changes.reduce((s,c)=>s+(c.newBpsd-c.oldBpsd),0);
+  const dUpsd=changes.reduce((s,c)=>s+(c.newUpsd-c.oldUpsd),0);
+  let h=`<div class="ap-stats">
+    <div class="ap-stat"><div class="ap-stat-l">Removed</div><div class="ap-stat-v" style="color:var(--red)">${removed}</div></div>
+    <div class="ap-stat"><div class="ap-stat-l">Added</div><div class="ap-stat-v" style="color:#16a34a">${assigned}</div></div>
+    <div class="ap-stat"><div class="ap-stat-l">Replaced</div><div class="ap-stat-v" style="color:var(--purple)">${replaced}</div></div>
+    <div class="ap-stat"><div class="ap-stat-l">Moved</div><div class="ap-stat-v" style="color:var(--blue)">${moved}</div></div>
+    <div class="ap-stat"><div class="ap-stat-l">Δ BPSD</div><div class="ap-stat-v ${dBpsd>=0?'ap-delta pos':'ap-delta neg'}">${dBpsd>=0?'+':''}${Math.round(dBpsd)}</div></div>
+  </div>`;
+  const curStoreNo = getCurrentStoreNo();
+  changes.sort((a,b)=>a.shelf.localeCompare(b.shelf)||a.floor-b.floor||a.pos-b.pos).forEach(c=>{
+    const dB=c.newBpsd-c.oldBpsd, dU=c.newUpsd-c.oldUpsd;
+
+    // Per-store BPSD chips for the NEW product (Add/Move only)
+    let storeChipsHtml = '';
+    if(c.status !== 'removed' && c.newProduct){
+      const libItem = library.find(x =>
+        x.name && x.name.toLowerCase().trim() === c.newProduct.toLowerCase().trim()
+      );
+      if(libItem && libItem.bpsdByStore && Object.keys(libItem.bpsdByStore).length){
+        const chips = Object.entries(libItem.bpsdByStore)
+          .filter(([,v])=>v>0)
+          .map(([store,val])=>{
+            const isCur = store === curStoreNo;
+            const isBS  = store.toUpperCase()==='BS';
+            const cls   = isCur?'cur':isBS?'bs':'';
+            return `<span class="sugg-store-chip${cls?' '+cls:''}">${store}: ${Math.round(val)}</span>`;
+          }).join('');
+        storeChipsHtml = `<div class="sugg-stores" style="margin-top:4px;">${chips}</div>`;
+      }
+    }
+
+    h+=`<div class="ap-row">
+      <span class="ap-type ${c.status}">${
+        c.status==='removed'?'Remove':c.status==='assigned'?'Add':c.status==='replaced'?'Replace':'Move'
+      }</span>
+      <span style="font-size:9px;color:var(--faint);margin-left:6px">${c.shelf} F${c.floor}/P${c.pos}</span>
+      <div class="ap-prod">${c.status==='removed'?(c.oldProduct||'—'):(c.newProduct||'—')}</div>
+      ${(c.status==='replaced'||c.status==='moved')&&c.oldProduct?`<div class="ap-sub" style="color:var(--sub)">← ${cleanName(c.oldProduct)}</div>`:''}
+      ${c.status!=='removed'&&c.status!=='replaced'&&c.oldProduct?`<div class="ap-sub">← ${cleanName(c.oldProduct)}</div>`:''}
+      <div style="display:flex;justify-content:space-between;margin-top:3px;">
+        <span class="ap-sub">${c.status==='removed'?(c.oldPma||''):(c.newPma||'')}</span>
+        ${c.status!=='removed'?`<span class="ap-delta ${dB>=0?'pos':'neg'}">${dB>=0?'+':''}${Math.round(dB)} BPSD</span>`:`<span class="ap-sub" style="color:var(--red)">-${Math.round(c.oldBpsd)} BPSD</span>`}
+      </div>
+      ${storeChipsHtml}
+      <button onclick="undoSlot('${c.shelf}','${c.floor}','${c.pos}')" style="font-size:9px;color:var(--faint);background:none;border:none;cursor:pointer;margin-top:2px;">↩ Undo</button>
+    </div>`;
+  });
+  h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+    <button class="b-export" onclick="exportPlan()" style="flex:1;">⬇ Save Session (.xlsx)</button>
+    <label style="flex:1;padding:7px 12px;font-size:11px;font-weight:600;text-align:center;
+      border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--sub);
+      cursor:pointer;display:block;">
+      ⬆ Load Session
+      <input type="file" accept=".xlsx" style="display:none" onchange="loadSession(event)">
+    </label>
+  </div>`;
+  return h;
+}
+
+function exportPlan(){
+  const changes=Object.values(slotChanges);
+  if(!changes.length){alert('No changes to export.');return;}
+  const wb=XLSX.utils.book_new();
+
+  // ── Sheet 1: Changes Summary ─────────────────────────────────────────────
+  const summaryRows=changes.map(c=>({
+    'Shelf':c.shelf, 'Floor':c.floor, 'Position':c.pos,
+    'Action':c.status.charAt(0).toUpperCase()+c.status.slice(1),
+    'Before Product':cleanName(c.oldProduct||'—'),
+    'Before PMA':c.oldPma||'', 'Before BPSD':c.oldBpsd||0,
+    'After Product':cleanName(c.newProduct||'—'),
+    'After PMA':c.newPma||'', 'After BPSD':c.newBpsd||0,
+    'Δ BPSD':(c.newBpsd||0)-(c.oldBpsd||0),
+    'Δ %': c.oldBpsd>0 ? +(((c.newBpsd||0)-c.oldBpsd)/c.oldBpsd*100).toFixed(1) : ''
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Changes');
+
+  // ── Sheet 2+: Per-shelf Before / After grids ──────────────────────────────
+  const affectedShelves=[...new Set(changes.map(c=>c.shelf))];
+  affectedShelves.forEach(no=>{
+    const sh=shelves[no]; if(!sh) return;
+    const slots=sh.slots||[];
+    const maxF=Math.max(...slots.map(s=>s.f),1);
+    const maxP=Math.max(...slots.map(s=>s.p),1);
+    const smap={}; slots.forEach(s=>{ smap[`${s.f}-${s.p}`]=s; });
+
+    const aoa=[]; // array of arrays for the sheet
+    // Header row
+    const hdr=['','BEFORE'];
+    for(let p=1;p<=maxP;p++) hdr.push(`P${p}`);
+    hdr.push('Avg','','AFTER');
+    for(let p=1;p<=maxP;p++) hdr.push(`P${p}`);
+    hdr.push('Avg');
+    aoa.push(hdr);
+
+    for(let f=1;f<=maxF;f++){
+      const row=[`F${f}`, ''];
+      const bVals=[], aVals=[];
+      for(let p=1;p<=maxP;p++){
+        const sl=smap[`${f}-${p}`];
+        const k=K(no,f,p); const ch=slotChanges[k];
+        const bpsdBefore = ch ? (ch.oldBpsd||0) : (sl?.bpsd||0);
+        row.push(bpsdBefore);
+        if(bpsdBefore) bVals.push(bpsdBefore);
+      }
+      const bAvg=bVals.length?+(bVals.reduce((a,b)=>a+b,0)/bVals.length).toFixed(1):0;
+      row.push(bAvg, ''); // avg + spacer
+
+      row.push(''); // "AFTER" label col (first column of after section)
+      for(let p=1;p<=maxP;p++){
+        const sl=smap[`${f}-${p}`];
+        const bpsdAfter = sl?._removed ? 0 : (sl?.bpsd||0);
+        row.push(bpsdAfter);
+        if(bpsdAfter) aVals.push(bpsdAfter);
+      }
+      const aAvg=aVals.length?+(aVals.reduce((a,b)=>a+b,0)/aVals.length).toFixed(1):0;
+      row.push(aAvg);
+      aoa.push(row);
+    }
+
+    // Footer: totals
+    const totBefore=totBefore(no,'bpsd'), totAfter_=totAfter(no,'bpsd');
+    const delta=totAfter_-totBefore;
+    aoa.push([]);
+    aoa.push(['Total BPSD','',totBefore,'','','',totAfter_,'','','',
+      `Δ ${delta>=0?'+':''}${Math.round(delta)} (${totBefore>0?(delta/totBefore*100).toFixed(1)+'%':'—'})`]);
+
+    const ws=XLSX.utils.aoa_to_sheet(aoa);
+    const safeName=`Shelf_${no}`.slice(0,31);
+    XLSX.utils.book_append_sheet(wb,ws,safeName);
+  });
+
+  // ── Sheet 3: Session JSON (for reload) ───────────────────────────────────
+  const session={
+    version:'1.0',
+    savedAt:new Date().toISOString(),
+    storeName:document.getElementById('storeNm')?.textContent||'',
+    slotChanges,
+    assortList,
+    shelves: JSON.parse(JSON.stringify(shelves))
+  };
+  const sessionWs=XLSX.utils.aoa_to_sheet([
+    ['ShelfIQ Session — do not edit this sheet'],
+    ['savedAt', session.savedAt],
+    ['storeName', session.storeName],
+    ['sessionJSON', JSON.stringify(session)]
+  ]);
+  XLSX.utils.book_append_sheet(wb,sessionWs,'_Session');
+
+  const ts=new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb,`ShelfIQ_Session_${ts}.xlsx`);
+}
+
+// ── SESSION LOAD ──────────────────────────────────────────────────────────────
+function loadSession(e){
+  const file=e.target.files[0]; if(!file) return;
+  e.target.value='';
+  loadStart('Loading session…');
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'array'});
+      const ws=wb.Sheets['_Session'];
+      if(!ws){ loadEnd(); alert('Not a ShelfIQ session file — missing _Session sheet.'); return; }
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      const jsonRow=rows.find(r=>r[0]==='sessionJSON');
+      if(!jsonRow){ loadEnd(); alert('Session data not found.'); return; }
+      const session=JSON.parse(jsonRow[1]);
+      // Restore state
+      Object.assign(shelves, session.shelves);
+      Object.assign(slotChanges, session.slotChanges);
+      assortList=(session.assortList||[]).filter(no=>shelves[no]);
+      invalidateInStoreCache();
+      if(session.storeName) document.getElementById('storeNm').textContent=session.storeName;
+      loadEnd();
+      renderAll();
+      alert(`Session restored: ${Object.keys(session.slotChanges).length} change(s) loaded.`);
+    }catch(err){ loadEnd(); showError('Session load failed: '+err.message); }
+  };
+  r.readAsArrayBuffer(file);
+}
+
+// ── LIBRARY UPLOAD ────────────────────────────────────────────────────────────
+
+/** Parse rows (already sheet_to_json'd) into the global library array */
+function processLibraryRows(rows){
+  if(!rows.length) return 0;
+  const H=Object.keys(rows[0]);
+  const fc=kws=>H.find(h=>kws.some(k=>h.toLowerCase().includes(k.toLowerCase())))||null;
+  const C={
+    store:       H.find(h=>h==='Store')||fc(['store','ร้าน']),
+    code:        fc(['code','sku','รหัส','Code']),
+    name:        fc(['product','name','สินค้า','ชื่อ','Product']),
+    pma:         H.find(h=>h==='PMA')||fc(['pma']),
+    group:       fc(['group','กลุ่ม','Group','Sub-Group']),
+    category:    fc(['Category','category']),
+    subCategory: H.find(h=>h==='Sub-Category')||fc(['Sub-Category','subcategory','sub_category']),
+    bpsd:        fc(['bpsd','BPSD']),
+    upsd:        fc(['upsd','UPSD']),
+  };
+  const storeBpsdCols=H.filter(h=>/^BPSD_/i.test(h));
+  const bad=new Set(['','na','n/a','null','#n/a']);
+  const pf=v=>{const s=String(v||'').replace(/,/g,'').trim();return bad.has(s.toLowerCase())||!s?0:parseFloat(s)||0;};
+
+  if(C.store){
+    // ── FORMAT A: one row per (Store × Product) ──────────────────────────
+    const map={};
+    rows.forEach(row=>{
+      const code=String(row[C.code]||'').trim();
+      const name=String(row[C.name]||row[C.code]||'').trim();
+      const key=code||name; if(!key||!name) return;
+      if(!map[key]){
+        map[key]={
+          code, name,
+          pma:         row[C.pma]         ||'',
+          group:       row[C.group]        ||'',
+          category:    C.category    ?(row[C.category]    ||''):'',
+          subCategory: C.subCategory ?(row[C.subCategory] ||''):'',
+          upsd:        pf(row[C.upsd]),
+          bpsdByStore: {},
+        };
+      }
+      const storeKey=String(row[C.store]||'').trim();
+      const bpsdVal=pf(row[C.bpsd]);
+      if(storeKey&&bpsdVal>0) map[key].bpsdByStore[storeKey]=bpsdVal;
+      storeBpsdCols.forEach(col=>{
+        const k=col.replace(/^BPSD_/i,''), v=pf(row[col]);
+        if(v>0) map[key].bpsdByStore[k]=v;
+      });
+    });
+    library=Object.values(map).filter(x=>x.name).map(x=>{
+      const vals=Object.values(x.bpsdByStore).filter(v=>v>0);
+      x.bpsd=vals.length?Math.max(...vals):0;
+      return x;
+    });
+    const allStoreKeys=new Set();
+    library.forEach(x=>Object.keys(x.bpsdByStore).forEach(k=>allStoreKeys.add(k)));
+    libraryStoreKeys=sortStoreKeys([...allStoreKeys]);
+  } else {
+    // ── FORMAT B: one row per product, BPSD_xxx wide columns ─────────────
+    library=rows.map(row=>{
+      const bpsdByStore={};
+      storeBpsdCols.forEach(col=>{
+        const key=col.replace(/^BPSD_/i,''), val=pf(row[col]);
+        if(val>0) bpsdByStore[key]=val;
+      });
+      return {
+        code:        row[C.code]||'',
+        name:        row[C.name]||row[C.code]||'Unknown',
+        pma:         row[C.pma]||'',
+        group:       row[C.group]||'',
+        category:    C.category    ?row[C.category]   ||'':'',
+        subCategory: C.subCategory ?row[C.subCategory]||'':'',
+        bpsd:        pf(row[C.bpsd]),
+        upsd:        pf(row[C.upsd]),
+        bpsdByStore,
+      };
+    }).filter(x=>x.name&&x.name!=='Unknown');
+    libraryStoreKeys=sortStoreKeys(storeBpsdCols.map(c=>c.replace(/^BPSD_/i,'')));
+  }
+  return library.length;
+}
+
+function uploadLibrary(e){
+  const file=e.target.files[0]; if(!file) return;
+  e.target.value='';
+  loadStart('Loading library…');
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{raw:false,defval:''});
+      const n=processLibraryRows(rows);
+      renderAssortRp();
+      alert(`Library loaded: ${n} products`);
+    }catch(err){alert('Parse error: '+err.message);}
+  };
+  r.readAsArrayBuffer(file);
+}
+
+// ── SUGGESTION SYSTEM ────────────────────────────────────────────────────────
+
+/** Extract store number from the loaded shelf data (e.g. "13079") */
+function getCurrentStoreNo(){
+  const el=document.getElementById('storeNm');
+  if(el){ const m=el.textContent.match(/\b(\d{5,6})\b/); if(m) return m[1]; }
+  const sh=Object.values(shelves)[0];
+  if(sh?.store){ const m=sh.store.match(/\b(\d{5,6})\b/); if(m) return m[1]; }
+  return null;
+}
+
+/** Sort key: max BPSD across all stores (for ranking suggestions) */
+function getSortBpsd(item){
+  if(item.bpsdByStore){
+    const vals=Object.values(item.bpsdByStore).filter(v=>v>0);
+    if(vals.length) return Math.max(...vals);
+  }
+  return item.bpsd||0;
+}
+
+/**
+ * Returns library items that the store does NOT currently carry,
+ * sorted by priority:
+ *   1. Same Sub-Category — BPSD high → low
+ *   2. Same Category, different Sub-Category — BPSD high → low
+ *
+ * Matching is based on the library's Category / Sub-Category fields.
+ * The removed slot's sub-category is looked up in the library via product name or PMA.
+ *
+ * @param {object} c  - slotChanges record for the removed slot
+ * @returns {Array}   - library items with _libIdx and _reason added
+ */
+function buildSuggestionsForChange(c){
+  if(!library.length) return [];
+
+  const onShelf     = new Set();
+  const onShelfCode = new Set();
+  // normalise: strip leading numeric code, @, #, whitespace, lowercase
+  function _normForShelf(s){
+    if(!s) return '';
+    return String(s).trim()
+      .replace(/^[@#\s]+/,'')          // strip @ # prefix
+      .replace(/^\d+\s+/,'')           // strip leading numeric code
+      .toLowerCase().replace(/\s+/g,' ').trim();
+  }
+  function _addToOnShelf(str){
+    if(!str) return;
+    const s=String(str).trim();
+    onShelf.add(s.toLowerCase());
+    onShelf.add(_normForShelf(s));
+    const m=s.match(/^(\d+)/);
+    if(m) onShelfCode.add(m[1]);
+  }
+  Object.values(shelves).forEach(sh=>{
+    (sh.slots||[]).forEach(s=>{
+      if(!s._removed){
+        _addToOnShelf(s.product);
+        _addToOnShelf(s.code);
+        const clean=cleanName(s.product||'');
+        if(clean) onShelf.add(clean.toLowerCase());
+      }
+    });
+  });
+  Object.values(slotChanges).forEach(ch=>{
+    if(ch.status==='assigned'||ch.status==='replaced'){ _addToOnShelf(ch.newProduct); }
+  });
+
+  const removedPma     = c.oldPma     || '';
+  const removedProduct = c.oldProduct || '';
+  const removedLower   = removedProduct.toLowerCase().trim();
+
+  // Extract a leading code from the shelf product name if present (e.g. "3000113 Thai...")
+  const removedCodeM = removedProduct.match(/^(\d+)/);
+  const removedCode  = removedCodeM ? removedCodeM[1] : '';
+
+  // Look up the removed product in library to get its exact Sub-Category & Category.
+  // Multiple strategies are tried in order of precision:
+  //   1. Exact full-name match (library name === shelf product name)
+  //   2. Library name stripped of leading code matches shelf product name
+  //   3. Shelf product name stripped of leading code matches library name (after stripping)
+  //   4. Shelf product code matches library item code
+  //   5. PMA fallback (least precise — same PMA ≠ same product)
+  function _libNameOnly(name){ const m=String(name).match(/^(\d+)\s+(.+)/s); return m?m[2].toLowerCase().trim():name.toLowerCase().trim(); }
+  const refItem =
+    // 1. Exact name
+    library.find(x => removedLower && x.name && x.name.toLowerCase().trim() === removedLower) ||
+    // 2. Strip code from library name → compare to shelf name
+    library.find(x => removedLower && x.name && _libNameOnly(x.name) === removedLower) ||
+    // 3. Strip code from shelf name → compare to library name (after stripping both)
+    (removedCode
+      ? library.find(x => x.code && String(x.code).trim() === removedCode)
+      : null) ||
+    // 4. PMA fallback (broad — use only if nothing better found)
+    library.find(x => removedPma && x.pma &&
+      x.pma.toLowerCase().trim() === removedPma.toLowerCase().trim());
+
+  const subCat = refItem?.subCategory || '';
+  const cat    = refItem?.category    || c.oldGroup || '';
+
+  function _isOnShelf(item){
+    const raw=String(item.name||'').trim();
+    if(onShelf.has(raw.toLowerCase())) return true;
+    // normalised match: strip @, #, leading code
+    const norm=_normForShelf(raw);
+    if(norm && onShelf.has(norm)) return true;
+    // code match
+    if(item.code){ const c=String(item.code).trim(); if(onShelfCode.has(c)||onShelf.has(c.toLowerCase())) return true; }
+    // strip numeric prefix from library name
+    const mLib=raw.match(/^(\d+)\s+(.+)/);
+    if(mLib){
+      if(onShelfCode.has(mLib[1])) return true;
+      const nameOnly=_normForShelf(mLib[2]);
+      if(nameOnly && onShelf.has(nameOnly)) return true;
+    }
+    return false;
+  }
+  const notOnShelf = library.filter(item => !_isOnShelf(item));
+
+  // Only suggest products that actually have sales in at least one store
+  const hasAnySales = item => libIncludeZero || getSortBpsd(item) > 0;
+
+  // ── MATCHING: PMA-first, category second, never unrelated ──────────────────
+  // Priority 1: exact same Sub-Category
+  const sameSub = notOnShelf
+    .filter(item => hasAnySales(item) && subCat && item.subCategory && item.subCategory === subCat)
+    .map(item=>({...item, _libIdx:library.indexOf(item), _reason:'pma'}))
+    .sort((a,b)=>getSortBpsd(b)-getSortBpsd(a));
+
+  // Priority 2: exact same PMA string
+  const samePma = notOnShelf
+    .filter(item =>
+      hasAnySales(item) &&
+      removedPma && item.pma &&
+      item.pma.toLowerCase().trim() === removedPma.toLowerCase().trim() &&
+      !sameSub.some(x=>x._libIdx===library.indexOf(item))
+    )
+    .map(item=>({...item, _libIdx:library.indexOf(item), _reason:'pma'}))
+    .sort((a,b)=>getSortBpsd(b)-getSortBpsd(a));
+
+  // Priority 3: same PMA prefix — compare as INTEGER to handle "03" vs "3"
+  const pmaPrefix = parseInt(removedPma.match(/^(\d+)/)?.[1]||'0',10)||0;
+  // Also extract significant PMA words (non-numeric, length>3) for keyword fallback
+  const pmaWords = removedPma.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(w=>w.length>3);
+  const samePmaPrefix = !pmaPrefix ? [] : notOnShelf
+    .filter(item => {
+      if(!hasAnySales(item)||!item.pma) return false;
+      const ip=parseInt(item.pma.match(/^(\d+)/)?.[1]||'0',10)||0;
+      if(!ip||ip!==pmaPrefix) return false;
+      return !sameSub.some(x=>x._libIdx===library.indexOf(item)) &&
+             !samePma.some(x=>x._libIdx===library.indexOf(item));
+    })
+    .map(item=>({...item, _libIdx:library.indexOf(item), _reason:'group'}))
+    .sort((a,b)=>getSortBpsd(b)-getSortBpsd(a));
+
+  // Priority 3b: PMA keyword match (when prefix match yields nothing)
+  // e.g. "FRUIT", "CHILLED", "DESSERT" keywords found in library PMA strings
+  const samePmaKeyword = (samePmaPrefix.length||!pmaWords.length) ? [] : notOnShelf
+    .filter(item => {
+      if(!hasAnySales(item)||!item.pma) return false;
+      const libPma=item.pma.toLowerCase();
+      const matchCount=pmaWords.filter(w=>libPma.includes(w)).length;
+      return matchCount>=Math.ceil(pmaWords.length*0.5) && // at least half the words match
+        !sameSub.some(x=>x._libIdx===library.indexOf(item)) &&
+        !samePma.some(x=>x._libIdx===library.indexOf(item)) &&
+        !samePmaPrefix.some(x=>x._libIdx===library.indexOf(item));
+    })
+    .map(item=>({...item, _libIdx:library.indexOf(item), _reason:'group'}))
+    .sort((a,b)=>getSortBpsd(b)-getSortBpsd(a));
+
+  // Priority 4: same category — ONLY use if subCategory/category are actually populated
+  // Never fall back to oldGroup alone (too broad, causes unrelated suggestions)
+  const catHasData = refItem && refItem.category && refItem.subCategory;
+  const sameCat = catHasData ? notOnShelf
+    .filter(item =>
+      hasAnySales(item) && item.category && item.category === cat &&
+      item.subCategory !== subCat &&
+      !sameSub.some(x=>x._libIdx===library.indexOf(item)) &&
+      !samePma.some(x=>x._libIdx===library.indexOf(item))
+    )
+    .map(item=>({...item, _libIdx:library.indexOf(item), _reason:'group'}))
+    .sort((a,b)=>getSortBpsd(b)-getSortBpsd(a)) : [];
+
+  const combined=[...sameSub,...samePma,...samePmaPrefix,...samePmaKeyword,...sameCat];
+  return combined;
+}
+
+/** Sort store keys: numeric store numbers first (asc), then 'BS' last */
+function sortStoreKeys(keys){
+  return [...keys].sort((a,b)=>{
+    const aBS=a.toUpperCase()==='BS', bBS=b.toUpperCase()==='BS';
+    if(aBS&&!bBS) return 1;
+    if(!aBS&&bBS) return -1;
+    return a.localeCompare(b,undefined,{numeric:true});
+  });
+}
+
+/**
+ * Build a mini BPSD-by-store table HTML for a library item.
+ * curStoreNo highlights the current store's column.
+ */
+function buildStoreBpsdTable(item, curStoreNo){
+  const hasByStore = item.bpsdByStore && Object.keys(item.bpsdByStore).length > 0;
+  // Use item's own store keys, or fall back to library-wide store keys for consistent columns
+  const keys = hasByStore
+    ? sortStoreKeys(Object.keys(item.bpsdByStore))
+    : libraryStoreKeys.length > 0 ? libraryStoreKeys : null;
+
+  if(!keys || !keys.length){
+    // No store-level data at all — show simple total if available
+    if(!(item.bpsd>0)) return '';
+    return `<table class="sugg-tbl"><tr><th>BPSD</th></tr>
+      <tr><td>${Math.round(item.bpsd)}</td></tr></table>`;
+  }
+  const ths = keys.map(k=>`<th title="BPSD_${k}">BPSD_${k}</th>`).join('');
+  const tds = keys.map(k=>{
+    const v = item.bpsdByStore?.[k];
+    const isCur = k===curStoreNo;
+    const isBS  = k.toUpperCase()==='BS';
+    const cls   = isCur?'cur':isBS?'bs':'';
+    return `<td${cls?` class="${cls}"`:''}>${v>0?Math.round(v):'—'}</td>`;
+  }).join('');
+  return `<table class="sugg-tbl"><tr>${ths}</tr><tr>${tds}</tr></table>`;
+}
+
+/** Toggle the suggestion section open/closed for a given slot key */
+function toggleSugg(key){
+  if(sugg_expanded.has(key)){ sugg_expanded.delete(key); sugg_showAll.delete(key); }
+  else sugg_expanded.add(key);
+  renderAssortRp();
+}
+/** Toggle show-all suggestions for a given slot key */
+function toggleSuggAll(key){
+  if(sugg_showAll.has(key)) sugg_showAll.delete(key);
+  else sugg_showAll.add(key);
+  renderAssortRp();
+}
+/** Drag start from a suggestion card */
+function suggDragStart(e, shelf, floor, pos, libIdx){
+  dragPayload={type:'lib', idx:libIdx, _fromSugg:true, _shelf:shelf, _floor:floor, _pos:pos};
+  e.dataTransfer.setData('application/json', JSON.stringify({type:'lib',idx:libIdx}));
+  e.dataTransfer.effectAllowed='copy';
+}
+
+/**
+ * Assign a suggested library product to fill the removed slot.
+ * Converts the slot from 'removed' → 'assigned' with the new product data.
+ */
+function assignSuggestion(no, f, p, libIdx){
+  const item = library[libIdx]; if(!item) return;
+  const sl   = getSlot(no, f, p); if(!sl) return;
+  const k    = K(no, f, p);
+
+  // Update the slot with the suggested product
+  sl.product  = item.name;
+  sl.pma      = item.pma  || '';
+  sl.bpsd     = item.bpsd || 0;
+  sl.upsd     = item.upsd || 0;
+  sl._removed = false;
+  sl._assigned = true;
+  sl._moved   = false;
+
+  // Update or create the change record
+  if(slotChanges[k]){
+    slotChanges[k].status     = 'assigned';
+    slotChanges[k].newProduct = item.name;
+    slotChanges[k].newPma     = item.pma  || '';
+    slotChanges[k].newBpsd    = item.bpsd || 0;
+    slotChanges[k].newUpsd    = item.upsd || 0;
+  } else {
+    recordChange(no, f, p, 'assigned', sl,
+      {product:item.name, pma:item.pma||'', bpsd:item.bpsd||0, upsd:item.upsd||0});
+  }
+
+  sugg_expanded.delete(k); // collapse suggestion panel after assigning
+  renderAssortView();
+  renderAssortRp();
+}
+
+function renderAll(){ renderMap(); renderCenter(); }
+
+// ══════════════════════════════════════════════════════════════════════════════
+// TIME SERIES
+// ══════════════════════════════════════════════════════════════════════════════
+
+// ── DUMMY DATA ────────────────────────────────────────────────────────────────
+function buildDummyPeriods(){
+  // Take current shelves as "May" and generate "April" with slightly different BPSDs
+  const clone = JSON.parse(JSON.stringify(shelves));
+  // Perturb April values: some shelves better, some worse
+  const perturbShelf = (sh, factor) => {
+    const s2 = JSON.parse(JSON.stringify(sh));
+    s2.slots = (s2.slots||[]).map(s=>{
+      const f = factor + (Math.random()-0.5)*0.3;
+      return {...s, bpsd:Math.max(0,Math.round((s.bpsd||0)*f)), upsd:+(((s.upsd||0)*f).toFixed(2))};
+    });
+    return s2;
+  };
+  const aprilShelves={};
+  Object.entries(clone).forEach(([no,sh])=>{
+    const factor = Math.random()<0.5 ? 0.8+Math.random()*0.2 : 1.0+Math.random()*0.3;
+    aprilShelves[no]=perturbShelf(sh,factor);
+  });
+  periods['Apr 2026'] = {label:'Apr 2026', shelves: aprilShelves};
+  periods['May 2026'] = {label:'May 2026', shelves: JSON.parse(JSON.stringify(shelves))};
+  tsPeriodA = 'Apr 2026';
+  tsPeriodB = 'May 2026';
+}
+buildDummyPeriods();
+
+// ── PERIOD TOTAL BPSD ─────────────────────────────────────────────────────────
+function periodShelfBpsd(periodLabel, no){
+  const p=periods[periodLabel]; if(!p||!p.shelves[no]) return null;
+  return (p.shelves[no].slots||[]).reduce((s,x)=>s+(x.bpsd||0),0);
+}
+
+// ── NORMALISED TREND CACHE ────────────────────────────────────────────────────
+// Like hmBg but for period-over-period % change across all shelves
+let _tsTrendCache = null;
+function _invalidateTsTrendCache(){ _tsTrendCache=null; }
+
+function _buildTsTrendCache(){
+  _tsTrendCache={};
+  if(!tsPeriodA||!tsPeriodB) return;
+  // 1. Collect pct deltas for all shelves with data in both periods
+  const entries=[];
+  Object.keys(shelves).forEach(no=>{
+    const bA=periodShelfBpsd(tsPeriodA,no), bB=periodShelfBpsd(tsPeriodB,no);
+    if(bA==null||bB==null||bA===0) return;
+    const pct=(bB-bA)/bA*100;
+    entries.push({no,bA:Math.round(bA),bB:Math.round(bB),pct});
+  });
+  if(!entries.length) return;
+  // 2. Normalise: rank each shelf's pct between min and max
+  const vals=entries.map(e=>e.pct).sort((a,b)=>a-b);
+  const minP=vals[0], maxP=vals[vals.length-1], rangeP=maxP-minP||1;
+  entries.forEach(({no,bA,bB,pct})=>{
+    const t=(pct-minP)/rangeP; // 0 = worst, 1 = best
+    // Interpolate: red(t=0) → white(t=0.5) → green(t=1)
+    let bg,col,bd;
+    if(t>=0.5){
+      // white → green
+      const s=(t-0.5)*2; // 0→1
+      const r=Math.round(255-s*100), g=Math.round(255-s*55), b=Math.round(255-s*120);
+      bg=`rgb(${r},${g},${b})`; col=s>0.5?'#14532d':'#374151'; bd=`rgba(0,150,0,${s*0.5})`;
+    } else {
+      // red → white
+      const s=(0.5-t)*2; // 0→1
+      const r=Math.round(255), g=Math.round(255-s*100), b=Math.round(255-s*100);
+      bg=`rgb(${r},${g},${b})`; col=s>0.5?'#7f1d1d':'#374151'; bd=`rgba(200,0,0,${s*0.5})`;
+    }
+    _tsTrendCache[no]={bg,col,bd,pct:Math.round(pct),bA,bB};
+  });
+}
+
+function trendColor(pct){
+  // pct: -100 to +100 — returns {bg, col, bd}
+  if(pct==null) return null;
+  const abs=Math.min(Math.abs(pct),60);
+  const t=abs/60; // 0→1
+  if(pct>0){
+    const g=Math.round(220-t*80), r=Math.round(240-t*100), b=Math.round(235-t*100);
+    return {bg:`rgb(${r},${g},${b})`,col:'#14532d',bd:`rgba(0,120,0,${0.2+t*0.4})`};
+  } else if(pct<0){
+    const r=Math.round(220+t*35), g=Math.round(200-t*100), b=Math.round(200-t*100);
+    return {bg:`rgb(${r},${g},${b})`,col:'#7f1d1d',bd:`rgba(180,0,0,${0.2+t*0.4})`};
+  }
+  return {bg:'#f9fafb',col:'#6b7280',bd:'#e5e7eb'};
+}
+
+// ── RENDER TS MAP ─────────────────────────────────────────────────────────────
+function renderTsMap(){
+  const el=document.getElementById('tsMapEl'); if(!el) return;
+  const {h}=buildTsMapCells(); el.innerHTML=h;
+}
+
+function buildTsMapCells(){
+  let h='';
+  GRID.forEach(sec=>{
+    if(sec.label) h+=`<div class="sec-row">${sec.label}</div>`;
+    sec.rows.forEach(row=>{
+      h+='<div class="map-row">';
+      row.forEach(no=>{
+        if(!no){h+='<div class="mc blank"></div>';return;}
+        const live=!!shelves[no];
+        const isSel=tsShelves.includes(no);
+        let cls,st='';
+        if(!live){cls='mc dead';}
+        else if(isSel){cls='mc act';}
+        else if(tsTrendOn&&tsPeriodA&&tsPeriodB){
+          if(!_tsTrendCache) _buildTsTrendCache();
+          const tc=_tsTrendCache[no];
+          if(tc){ cls='mc live'; st=`style="background:${tc.bg};color:${tc.col};border-color:${tc.bd}" title="${no}: ${tc.pct>0?'+':''}${tc.pct}% (${tc.bA}→${tc.bB})"`;
+          } else { cls='mc live'; }
+        } else {
+          cls='mc live';
+        }
+        h+=`<div class="${cls}" ${st}
+          onmousedown="event.preventDefault();startTsDrag('${no}')"
+          onmouseover="duringTsDrag('${no}')">${no}</div>`;
+      });
+      h+='</div>';
+    });
+  });
+  return {h};
+}
+
+// ── TS MAP DRAG ───────────────────────────────────────────────────────────────
+let _tsDragging=false, _tsDragAdding=true;
+function startTsDrag(no){
+  if(!shelves[no]) return;
+  _tsDragging=true;
+  _tsDragAdding=!tsShelves.includes(no);
+  _applyTsDrag(no);
+}
+function duringTsDrag(no){
+  if(!_tsDragging||!shelves[no]) return;
+  _applyTsDrag(no);
+}
+function _applyTsDrag(no){
+  if(_tsDragAdding&&!tsShelves.includes(no)) tsShelves.push(no);
+  else if(!_tsDragAdding&&tsShelves.includes(no)) tsShelves=tsShelves.filter(x=>x!==no);
+  else return;
+  requestAnimationFrame(()=>{ renderTsMap(); renderTsBody(); });
+}
+document.addEventListener('mouseup',()=>{ _tsDragging=false; });
+
+// ── TS TOOLBAR ────────────────────────────────────────────────────────────────
+function renderTsToolbar(){
+  const el=document.getElementById('tsToolbar'); if(!el) return;
+  const labels=Object.keys(periods);
+  let h=`<span style="font-size:11px;font-weight:600;color:var(--sub);">Periods:</span>`;
+  labels.forEach(lbl=>{
+    const isA=lbl===tsPeriodA, isB=lbl===tsPeriodB;
+    const cls=isA?'period-pill sel-a':isB?'period-pill sel-b':'period-pill';
+    h+=`<button class="${cls}" onclick="selectPeriod('${lbl}')">${lbl}${isA?' (A)':isB?' (B)':''}</button>`;
+  });
+  // Trends toggle — same style as Heatmap button in Analyse toolbar
+  h+=`<button class="iBtn${tsTrendOn?' on':''}" onclick="toggleTsTrend()"
+    title="Toggle trend overlay on store map"
+    style="margin-left:8px;">Trends</button>`;
+  if(tsTrendOn){
+    h+=`<div class="ts-legend">
+      <span><span class="ts-leg-dot" style="background:#4ade80"></span>Uptick</span>
+      <span><span class="ts-leg-dot" style="background:#f87171"></span>Downtick</span>
+    </div>`;
+  }
+  el.innerHTML=h;
+}
+function toggleTsTrend(){
+  tsTrendOn=!tsTrendOn;
+  _invalidateTsTrendCache();
+  renderTsToolbar(); renderTsMap();
+}
+
+function selectPeriod(lbl){
+  if(!tsPeriodA||tsPeriodA===lbl){ tsPeriodA=lbl; }
+  else if(!tsPeriodB||tsPeriodB===lbl){ tsPeriodB=lbl; }
+  else { tsPeriodA=tsPeriodB; tsPeriodB=lbl; }
+  _invalidateTsTrendCache();
+  renderTsToolbar(); renderTsMap(); renderTsBody();
+}
+
+function setTsTab(t){
+  tsTab=t;
+  document.getElementById('tsTabMacro').classList.toggle('on',t==='macro');
+  document.getElementById('tsTabShelf').classList.toggle('on',t==='shelf');
+  renderTsToolbar(); renderTsMap(); renderTsBody();
+}
+
+// ── TS BODY ───────────────────────────────────────────────────────────────────
+function renderTsBody(){
+  const el=document.getElementById('tsBody'); if(!el) return;
+  if(tsTab==='macro') el.innerHTML=buildTsMacroHtml();
+  else                el.innerHTML=buildTsShelfHtml();
+}
+
+function buildTsMacroHtml(){
+  if(!tsPeriodA||!tsPeriodB)
+    return '<div style="padding:24px;color:var(--faint);font-size:12px;">Select two periods above to see trends.</div>';
+  // Summary table: all shelves with data in both periods
+  const rows=[];
+  Object.keys(shelves).forEach(no=>{
+    const bA=periodShelfBpsd(tsPeriodA,no), bB=periodShelfBpsd(tsPeriodB,no);
+    if(bA==null||bB==null||bA===0) return;
+    const delta=bB-bA, pct=Math.round((bB-bA)/bA*100);
+    rows.push({no,bA,bB,delta,pct});
+  });
+  rows.sort((a,b)=>b.pct-a.pct);
+  const pos=rows.filter(r=>r.pct>0).length, neg=rows.filter(r=>r.pct<0).length;
+  let h=`<div style="padding:14px;">
+    <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap;">
+      <div style="background:#dcfce7;border:1px solid #86efac;border-radius:6px;padding:10px 16px;min-width:120px;">
+        <div style="font-size:9px;color:#166534;font-weight:700;text-transform:uppercase;">Improving</div>
+        <div style="font-size:22px;font-weight:700;color:#166534;">${pos}</div>
+        <div style="font-size:10px;color:#166534;">shelves up vs ${tsPeriodA}</div>
+      </div>
+      <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:6px;padding:10px 16px;min-width:120px;">
+        <div style="font-size:9px;color:#991b1b;font-weight:700;text-transform:uppercase;">Declining</div>
+        <div style="font-size:22px;font-weight:700;color:#991b1b;">${neg}</div>
+        <div style="font-size:10px;color:#991b1b;">shelves down vs ${tsPeriodA}</div>
+      </div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:11px;">
+      <thead><tr style="border-bottom:2px solid var(--border);">
+        <th style="text-align:left;padding:5px 8px;color:var(--sub);font-weight:600;">Shelf</th>
+        <th style="text-align:right;padding:5px 8px;color:#1d4ed8;">${tsPeriodA} BPSD</th>
+        <th style="text-align:right;padding:5px 8px;color:#166534;">${tsPeriodB} BPSD</th>
+        <th style="text-align:right;padding:5px 8px;">Δ BPSD</th>
+        <th style="text-align:right;padding:5px 8px;">Δ %</th>
+        <th style="text-align:center;padding:5px 8px;">Trend</th>
+      </tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const tc=trendColor(r.pct);
+    const dStr=(r.delta>=0?'+':'')+Math.round(r.delta).toLocaleString();
+    const pStr=(r.pct>=0?'+':'')+r.pct+'%';
+    const bar=`<div style="height:6px;border-radius:3px;width:${Math.min(Math.abs(r.pct),100)}%;min-width:4px;
+      background:${r.pct>=0?'#4ade80':'#f87171'};display:inline-block;"></div>`;
+    h+=`<tr style="border-bottom:1px solid var(--border);cursor:pointer;"
+          onclick="jumpToShelfComparison('${r.no}')">
+      <td style="padding:5px 8px;font-weight:600;">${r.no}</td>
+      <td style="text-align:right;padding:5px 8px;">${Math.round(r.bA).toLocaleString()}</td>
+      <td style="text-align:right;padding:5px 8px;">${Math.round(r.bB).toLocaleString()}</td>
+      <td style="text-align:right;padding:5px 8px;font-weight:600;color:${r.delta>=0?'#166534':'#991b1b'}">${dStr}</td>
+      <td style="text-align:right;padding:5px 8px;font-weight:700;color:${r.pct>=0?'#166534':'#991b1b'}">${pStr}</td>
+      <td style="text-align:center;padding:5px 8px;">${bar}</td>
+    </tr>`;
+  });
+  h+='</tbody></table></div>';
+  return h;
+}
+
+function jumpToShelfComparison(no){
+  if(!tsShelves.includes(no)) tsShelves.push(no);
+  setTsTab('shelf');
+}
+
+function buildTsShelfHtml(){
+  if(!tsPeriodA||!tsPeriodB)
+    return '<div style="padding:24px;color:var(--faint);font-size:12px;">Select two periods above.</div>';
+  if(!tsShelves.length)
+    return '<div style="padding:24px;color:var(--faint);font-size:12px;">Click & drag shelves on the store map to compare them across periods.</div>';
+
+  const modeBar=`<div style="display:flex;gap:6px;padding:10px 14px 0;flex-shrink:0;">
+    <span style="font-size:11px;font-weight:600;color:var(--sub);line-height:26px;">Colour:</span>
+    <button onclick="tsShelfMode='heatmap';renderTsBody()"
+      style="padding:3px 12px;font-size:11px;border:1px solid var(--border);border-radius:3px;cursor:pointer;
+      background:${tsShelfMode==='heatmap'?'var(--blue)':'var(--w)'};color:${tsShelfMode==='heatmap'?'#fff':'var(--sub)'};">
+      Heatmap</button>
+    <button onclick="tsShelfMode='trend';renderTsBody()"
+      style="padding:3px 12px;font-size:11px;border:1px solid var(--border);border-radius:3px;cursor:pointer;
+      background:${tsShelfMode==='trend'?'var(--blue)':'var(--w)'};color:${tsShelfMode==='trend'?'#fff':'var(--sub)'};">
+      Trend</button>
+    <span style="font-size:10px;color:var(--faint);line-height:26px;margin-left:4px;">
+      ${tsShelfMode==='heatmap'?'Each shelf coloured by its own BPSD distribution':'Slot coloured by change vs same position in Period A'}
+    </span>
+  </div>`;
+
+  let h=modeBar+'<div class="ts-cmp-wrap">';
+  tsShelves.forEach(no=>{
+    const shA=periods[tsPeriodA]?.shelves[no], shB=periods[tsPeriodB]?.shelves[no];
+    const bA=shA?(shA.slots||[]).reduce((s,x)=>s+(x.bpsd||0),0):0;
+    const bB=shB?(shB.slots||[]).reduce((s,x)=>s+(x.bpsd||0),0):0;
+    const delta=bB-bA, pct=bA>0?Math.round((bB-bA)/bA*100):null;
+    const dStr=(delta>=0?'+':'')+Math.round(delta).toLocaleString();
+    const pStr=pct!=null?((pct>=0?'+':'')+pct+'%'):'—';
+    h+=`<div class="ts-shelf-pair">
+      <div class="ts-period-col">
+        <div class="ts-period-hd pa">${tsPeriodA} — Shelf ${no}</div>
+        <div class="ts-period-body">${shA?renderDetailForPeriod(shA,null):'<div style="padding:12px;color:var(--faint);font-size:11px;">No data</div>'}</div>
+        <div class="ts-delta-row">
+          <span style="font-size:9px;font-weight:700;color:var(--sub);">BEFORE</span>
+          <span style="font-size:12px;font-weight:700;color:#1d4ed8;">${Math.round(bA).toLocaleString()} BPSD</span>
+        </div>
+      </div>
+      <div class="ts-period-col">
+        <div class="ts-period-hd pb">${tsPeriodB} — Shelf ${no}</div>
+        <div class="ts-period-body">${shB?renderDetailForPeriod(shB,shA):'<div style="padding:12px;color:var(--faint);font-size:11px;">No data</div>'}</div>
+        <div class="ts-delta-row">
+          <span style="font-size:9px;font-weight:700;color:var(--sub);">AFTER</span>
+          <span style="font-size:12px;font-weight:700;color:#166534;">${Math.round(bB).toLocaleString()} BPSD</span>
+          <span style="font-size:12px;font-weight:700;color:${delta>=0?'#166534':'#991b1b'};margin-left:auto;">${dStr} (${pStr})</span>
+        </div>
+      </div>
+    </div>`;
+  });
+  h+='</div>';
+  return h;
+}
+
+// Render a shelf grid from a period's shelf object
+// cmpSh = Period A shelf (for trend mode: colour by delta vs Period A)
+function renderDetailForPeriod(sh, cmpSh){
+  if(!sh||!sh.slots) return '';
+  const slots=sh.slots;
+  const maxF=Math.max(...slots.map(s=>s.f),1);
+  const maxP=Math.max(...slots.map(s=>s.p),1);
+  const allV=slots.map(s=>s[metric]).filter(x=>x!=null&&x>=0);
+  const smap={}; slots.forEach(s=>{ smap[`${s.f}-${s.p}`]=s; });
+  const cmpSmap={}; if(cmpSh)(cmpSh.slots||[]).forEach(s=>{cmpSmap[`${s.f}-${s.p}`]=s;});
+  const floorAvgs={};
+  for(let f=1;f<=maxF;f++){
+    const fv=slots.filter(s=>s.f==f).map(s=>s[metric]).filter(v=>v!=null&&v>=0);
+    floorAvgs[f]=fv.length?fv.reduce((a,b)=>a+b,0)/fv.length:null;
+  }
+  const floorAvgVals=Object.values(floorAvgs).filter(v=>v!=null);
+  let h=`<div class="hdr-row"><div class="hdr-corner"></div>`;
+  h+=`<div class="fl-avg-hdr fl-avg-hdr-sm">Avg</div>`;
+  for(let p=1;p<=maxP;p++) h+=`<div class="hdr-cell hdr-cell-sm">P${p}</div>`;
+  h+='</div>';
+  for(let f=1;f<=maxF;f++){
+    const avg=floorAvgs[f];
+    const avgBg=avg!=null&&floorAvgVals.length>1?hmBgForce(avg,floorAvgVals):null;
+    const avgSt=avgBg?`style="background:${avgBg}"`:'';
+    h+=`<div class="s-row"><div class="s-rl">F${f}</div>`;
+    h+=`<div class="fl-avg-cell fl-avg-cell-sm" ${avgSt}>${avg!=null?fmt(avg,metric):'—'}</div>`;
+    for(let p=1;p<=maxP;p++){
+      const sl=smap[`${f}-${p}`];
+      if(sl){
+        const v=sl[metric];
+        let bg;
+        if(tsShelfMode==='trend'&&cmpSh){
+          const slA=cmpSmap[`${f}-${p}`];
+          const vA=slA?slA[metric]:null;
+          if(vA!=null&&vA>0){
+            const pct=(v-vA)/vA;
+            const t=Math.max(-1,Math.min(1,pct*2));
+            if(t>=0){const s=t,r=Math.round(255-s*80),g=Math.round(255-s*30),b=Math.round(255-s*100);bg=`rgb(${r},${g},${b})`;}
+            else{const s=-t,r=255,g=Math.round(255-s*100),b=Math.round(255-s*100);bg=`rgb(${r},${g},${b})`;}
+          }
+        } else {
+          bg=hmBgForce(v,allV);
+        }
+        const st=bg?`style="background:${bg}"`:'';
+        const lbl=cleanName(sl.product||sl.pma||'');
+        const short=lbl.length>12?lbl.slice(0,11)+'…':lbl;
+        h+=`<div class="sl sl-sm" ${st} title="${lbl} · ${fmt(v,metric)}">
+          <div class="sv">${fmt(v,metric)}</div>
+          <div class="sp">${short}</div>
+        </div>`;
+      } else {
+        h+='<div class="sl empty sl-sm"></div>';
+      }
+    }
+    h+='</div>';
+  }
+  return h;
+}
+// ══════════════════════════════════════════════════════════════════════════════
+// GITHUB INTEGRATION
+// ══════════════════════════════════════════════════════════════════════════════
+
+
+renderAll();
+</script>
